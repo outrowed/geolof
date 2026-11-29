@@ -103,7 +103,7 @@ export function ReportFormPage() {
     }
 
     useEffect(() => {
-        document.title = "Buat laporan · Fasilkom UI Lost & Found";
+        document.title = "Buat laporan · Geolof";
     }, []);
 
     useEffect(() => {
@@ -254,7 +254,7 @@ export function ReportFormPage() {
 
     return (
         <Container narrow>
-            <Link to="/" className={styles.backLink}>
+            <Link to="/reports" className={styles.backLink}>
                 ← Kembali ke semua laporan
             </Link>
 
@@ -571,7 +571,7 @@ export function ReportFormPage() {
                     </fieldset>
 
                     <div className={styles.actions}>
-                        <Button as={Link} to="/" variant="ghost">
+                        <Button as={Link} to="/reports" variant="ghost">
                             Batal
                         </Button>
                         <Button

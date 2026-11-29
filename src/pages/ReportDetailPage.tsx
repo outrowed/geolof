@@ -53,14 +53,14 @@ export function ReportDetailPage() {
 
     useEffect(() => {
         document.title = report
-            ? `${report.itemName} · Fasilkom UI Lost & Found`
-            : "Laporan tidak ditemukan · Fasilkom UI Lost & Found";
+            ? `${report.itemName} · Geolof`
+            : "Laporan tidak ditemukan · Geolof";
     }, [report]);
 
     if (status === "loading") {
         return (
             <Container narrow>
-                <Link to="/" className={styles.backLink}>
+                <Link to="/reports" className={styles.backLink}>
                     ← Kembali ke semua laporan
                 </Link>
                 <p className={styles.loading}>Memuat laporan…</p>
@@ -71,14 +71,14 @@ export function ReportDetailPage() {
     if (status === "error" || !report) {
         return (
             <Container narrow>
-                <Link to="/" className={styles.backLink}>
+                <Link to="/reports" className={styles.backLink}>
                     ← Kembali ke semua laporan
                 </Link>
 
                 <div className={styles.empty}>
                     <h2>Laporan tidak ditemukan</h2>
                     <p>{message}</p>
-                    <Button as={Link} to="/" variant="blue">
+                    <Button as={Link} to="/reports" variant="blue">
                         Lihat semua laporan
                     </Button>
                 </div>
@@ -120,7 +120,7 @@ export function ReportDetailPage() {
 
     return (
         <Container narrow>
-            <Link to="/" className={styles.backLink}>
+            <Link to="/reports" className={styles.backLink}>
                 ← Kembali ke semua laporan
             </Link>
 

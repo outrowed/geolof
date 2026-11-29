@@ -52,6 +52,10 @@ export function ReportListPage() {
     const [categories, setCategories] = useState<CategoryView[]>([]);
     const [locations, setLocations] = useState<LocationView[]>([]);
 
+    useEffect(() => {
+        document.title = "Laporan · Geolof";
+    }, []);
+
     // Reference data drives the filter options, so it always matches the API.
     useEffect(() => {
         const controller = new AbortController();
@@ -170,6 +174,9 @@ export function ReportListPage() {
                 <Container>
                     <div className={styles.heroInner}>
                         <div>
+                            <Link to="/" className={styles.brand}>
+                                Geolof
+                            </Link>
                             <h1>Lost and Found</h1>
                             <p className={styles.heroSub}>
                                 Telusuri laporan publik dari lingkungan
