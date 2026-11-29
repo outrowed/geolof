@@ -1,122 +1,147 @@
-# Lost and Found Website
+# Geolof
 
-Aplikasi web untuk mencatat dan mencari barang hilang di lingkungan Fakultas Ilmu Komputer Universitas Indonesia. Siapa pun dapat menelusuri laporan yang sudah dipublikasikan, atau membuat laporan baru agar barang kembali ke pemiliknya.
+**Geo**spatial **Lo**st and **F**ound Service: a campus lost-and-found web app where every report is pinned to a place.
 
-## Fitur
+Geolof is a rework of the Fasilkom UI lost-and-found website into a location-first service. A student reports a lost or found item, places a pin on the campus map (or lets GPS place it), and everyone else can search, browse, and contact the reporter.
 
-- **Daftar laporan publik** dengan pencarian nama barang, filter jenis/kategori/lokasi, dan pagination. Semua penyaringan dikerjakan di sisi server.
-- **Detail laporan** berisi kategori, lokasi, deskripsi, tanggal kejadian, dan satu metode kontak pelapor agar penemu bisa menghubungi.
-- **Formulir laporan** untuk barang hilang maupun ditemukan, dengan validasi di sisi klien dan server.
-- **Data referensi dari database**: pilihan kategori dan lokasi diambil dari API, jadi menambah data di database langsung muncul di formulir tanpa mengubah kode.
+Built and maintained by Taruna Prasetya ([@outrowed](https://github.com/outrowed)).
 
-## Menjalankan aplikasi
+## Status
 
-Prasyarat: Node.js 22 atau lebih baru, pnpm 12, dan database PostgreSQL.
+Early development. Geolof starts from the [compsclub/lost-and-found](https://github.com/compsclub/lost-and-found) codebase as its base template. The inherited application works today: public report browsing, report submission, reference data, and report photos. The features that make Geolof its own project are planned, not yet implemented.
+
+### Planned for Geolof
+
+- **Map-pinned reports**: report a lost or found item with a pin on the campus map. The reporter's current position comes from the browser geolocation API, and the pin can be adjusted before submitting.
+- **Map provider**: Google Maps or OpenStreetMap, to be decided during implementation.
+- **UI SSO accounts**: sign in through the Universitas Indonesia SSO identity provider. Submitting a report will require a UI account; browsing published reports stays public.
+- **Reports owned by their author**: each report is tied to the authenticated user who filed it.
+
+### Inherited from the base
+
+- **Public report list** with server-side search by item name, filters for type, category, and location, plus pagination.
+- **Report detail** with category, location, description, occurrence date, and one public contact method.
+- **Report form** for lost and found items, with client-side and server-side validation.
+- **Reference data from the database**: category and location choices come from the API, so adding rows in the database shows up in the form without changing code.
+- **Photo upload** to Cloudinary, server-side only; the API secret never reaches the browser.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Runtime | Node.js 22 or newer, pnpm 12 |
+| API | Express 5, Zod validation, Prisma 7 |
+| Database | PostgreSQL |
+| Frontend | React 19, Vite 8, CSS Modules |
+| Tests | Vitest (API tests run against a real database) |
+| Tooling | TypeScript, Biome |
+
+## Running locally
+
+Prerequisites: Node.js 22 or newer, pnpm 12, and PostgreSQL.
 
 ```bash
-cp .env.example .env   # konfigurasi lebih dulu
+cp .env.example .env   # prepare configuration first
 pnpm install
 ```
 
-Siapkan database, lalu jalankan aplikasi:
+Prepare a database, then start the app:
 
 ```bash
-pnpm dev:db && pnpm db:deploy && pnpm db:seed   # database sekali pakai dari Prisma
+pnpm dev:db && pnpm db:deploy && pnpm db:seed   # throwaway Prisma dev database
 pnpm dev
 ```
 
-`pnpm dev` menjalankan dua proses sekaligus: API Express di <http://localhost:3100/api/v1> dan frontend Vite di <http://localhost:5273>. Vite mem-proxy `/api/v1` ke API, sehingga tidak perlu konfigurasi CORS tambahan.
+`pnpm dev` runs two processes: the Express API at <http://localhost:3100/api/v1> and the Vite frontend at <http://localhost:5273>. Vite proxies `/api/v1` to the API, so no extra CORS configuration is needed.
 
-Panduan lengkap termasuk pilihan database dan penyajian build ada di [docs/development.md](docs/development.md).
+The full guide, including database choices and serving a production build, is in [docs/development.md](docs/development.md).
 
-## Konfigurasi
+## Configuration
 
-Nilai di bawah diambil dari `.env`; `.env.example` sudah berisi nilai bawaan yang bisa langsung dipakai.
+Values are read from `.env`; `.env.example` contains defaults that work as-is.
 
-| Variabel | Bawaan | Fungsi |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | `postgresql://lostfound:lostfound_dev@localhost:55432/lostfound` | Koneksi PostgreSQL untuk API dan Prisma. |
-| `PORT` | `3100` | Port API Express. |
-| `FRONTEND_ORIGIN` | `http://localhost:5273` | Origin yang diizinkan CORS. Beberapa origin dipisahkan koma. |
-| `PREVIEW_PORT` | `8080` | Port server build statis. |
-| `API_TARGET` | `http://127.0.0.1:3100` | Tujuan proxy `/api/v1` pada server build statis. |
-| `CLOUDINARY_URL` | - | Kredensial Cloudinary dalam satu nilai: `cloudinary://key:secret@cloud_name`. Menang atas variabel terpisah di bawah. |
-| `CLOUDINARY_CLOUD_NAME` | - | Alternatif: nama cloud Cloudinary. |
-| `CLOUDINARY_API_KEY` | - | Alternatif: API key Cloudinary; hanya dipakai di sisi server. |
-| `CLOUDINARY_API_SECRET` | - | Alternatif: API secret Cloudinary; jangan pernah dikirim ke browser. |
-| `CLOUDINARY_FOLDER` | `lost-and-found` | Folder penyimpanan foto di Cloudinary. |
+| `DATABASE_URL` | `postgresql://lostfound:lostfound_dev@localhost:55432/lostfound` | PostgreSQL connection for the API and Prisma. |
+| `PORT` | `3100` | Express API port. |
+| `FRONTEND_ORIGIN` | `http://localhost:5273` | Allowed CORS origins, comma-separated. |
+| `PREVIEW_PORT` | `8080` | Static build server port. |
+| `API_TARGET` | `http://127.0.0.1:3100` | `/api/v1` proxy target for the static build server. |
+| `CLOUDINARY_URL` | - | Cloudinary credentials in one value: `cloudinary://key:secret@cloud_name`. Wins over the separate variables below. |
+| `CLOUDINARY_CLOUD_NAME` | - | Alternative: Cloudinary cloud name. |
+| `CLOUDINARY_API_KEY` | - | Alternative: API key, used server-side only. |
+| `CLOUDINARY_API_SECRET` | - | Alternative: API secret; never send this to the browser. |
+| `CLOUDINARY_FOLDER` | `lost-and-found` | Folder for report photos in Cloudinary. |
 
-Cloudinary dipakai untuk menyimpan foto laporan dan hanya diakses dari backend, sehingga API secret-nya tidak pernah sampai ke browser. Paling mudah, salin **API environment variable** dari Console lalu isi key dan secret-nya:
+The easiest way to configure Cloudinary is to copy the **API environment variable** from its console:
 
 ```bash
 CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>
 ```
 
-Tanpa kredensial, endpoint lain tetap berjalan; hanya pembuatan laporan dengan foto yang menjawab `502`.
+Without credentials the rest of the app still runs; only report creation with a photo answers `502`.
 
 ## API
 
-Seluruh endpoint berada di bawah `/api/v1`:
+All endpoints live under `/api/v1`:
 
-| Endpoint | Fungsi |
+| Endpoint | Purpose |
 | --- | --- |
-| `GET /reports` | Daftar laporan dengan `q`, `type`, `category`, `location`, `page`, `limit`. |
-| `GET /reports/:id` | Detail satu laporan, termasuk kontak publik. |
-| `POST /reports` | Membuat laporan baru. |
-| `GET /categories` | Daftar kategori untuk filter dan formulir. |
-| `GET /locations` | Daftar lokasi, termasuk `other`. |
-| `GET /health` | Status layanan. |
+| `GET /reports` | List reports with `q`, `type`, `category`, `location`, `page`, `limit`. |
+| `GET /reports/:id` | One report, including its public contact. |
+| `POST /reports` | Create a report. |
+| `GET /categories` | Categories for filters and the form. |
+| `GET /locations` | Locations, including `other`. |
+| `GET /health` | Service status. |
 
-Bentuk request dan response beserta kode error dijelaskan di [docs/rest-api.md](docs/rest-api.md).
+Request and response shapes, plus error codes, are documented in [docs/rest-api.md](docs/rest-api.md).
 
-## Pengembangan
+## Development
 
 ```bash
-pnpm dev        # API dan frontend sekaligus
-pnpm check      # Biome, typecheck, dan seluruh test
-pnpm test       # test saja
-pnpm build      # build API ke dist/core dan frontend ke dist/client
+pnpm dev        # API and frontend together
+pnpm check      # Biome, typecheck, and all tests
+pnpm test       # tests only
+pnpm build      # build API to dist/core and frontend to dist/client
 ```
 
-Test API berjalan terhadap database sungguhan, bukan mock, jadi siapkan database dan jalankan `pnpm db:deploy && pnpm db:seed` lebih dulu.
+API tests run against a real database rather than mocks, so run `pnpm db:deploy && pnpm db:seed` first.
 
-Struktur proyek:
+Project layout:
 
-| Direktori | Isi |
+| Directory | Contents |
 | --- | --- |
-| `core/` | API Express: routing, validasi, repository Prisma. |
-| `src/` | Frontend React: halaman, komponen, dan helper. |
-| `prisma/` | Schema, migration, dan seed. |
-| `tests/` | Vitest: `tests/api`, `tests/client`, dan fixture di `tests/mock`. |
-| `preview/` | Server build statis yang mem-proxy `/api/v1`. |
-| `db/` | Docker Compose untuk PostgreSQL lokal. |
-| `docs/` | Kontrak REST API, desain database, dan panduan pengembangan. |
+| `core/` | Express API: routing, validation, Prisma repository. |
+| `src/` | React frontend: pages, components, helpers. |
+| `prisma/` | Schema, migration, and seed. |
+| `tests/` | Vitest: `tests/api`, `tests/client`, fixtures in `tests/mock`. |
+| `preview/` | Static build server that proxies `/api/v1`. |
+| `db/` | Docker Compose for local PostgreSQL. |
+| `docs/` | REST API contract, database design, development guide. |
 
 ## Deployment
 
-Build produksi memisahkan berkas statis dan API:
+The production build separates static files from the API:
 
 ```bash
 pnpm build
-pnpm start          # API di :3100
-pnpm preview:serve  # berkas statis di :8080, /api/v1 diproxy ke :3100
+pnpm start          # API on :3100
+pnpm preview:serve  # static files on :8080, /api/v1 proxied to :3100
 ```
 
-`preview/server.ts` menyajikan `dist/client` dan meneruskan `/api/v1` ke `API_TARGET`, sehingga browser hanya melihat satu origin. Express sendiri tetap API saja dan tidak menyajikan berkas statis; reverse proxy produksi cukup mengarahkan `/` ke berkas statis dan `/api/v1` ke Express.
+`preview/server.ts` serves `dist/client` and forwards `/api/v1` to `API_TARGET`, so the browser sees a single origin. Express stays API-only and does not serve static files; a production reverse proxy only needs to send `/` to the static files and `/api/v1` to Express.
 
-## Dokumentasi
+## Lineage and credits
 
-- [docs/rest-api.md](docs/rest-api.md) — kontrak REST API.
-- [docs/database-design.md](docs/database-design.md) — desain database dan aturan datanya.
-- [docs/development.md](docs/development.md) — setup, perintah, dan catatan implementasi.
+Geolof is derived from the Lost and Found Website built for Fasilkom UI (Pekan RISTEK 2026), originally published at [compsclub/lost-and-found](https://github.com/compsclub/lost-and-found). The fork keeps that project's history, documentation, and license.
 
-## Anggota
+Original authors:
 
-- Taruna Prasetya / 2606888521 — Backend Developer
-- Aqila Callista Khansa / 2606733204 — Frontend Developer
+- **Taruna Prasetya** / 2606888521: Backend Developer ([@outrowed](https://github.com/outrowed))
+- **Aqila Callista Khansa** / 2606733204: Frontend Developer
 
-## Hak cipta
+Maintained by Taruna Prasetya.
 
-Proyek ini dilisensikan di bawah MIT License. Lihat [LICENSE](LICENSE) untuk teks lisensi secara penuh.
+## License
 
-Seluruh kontribusi, baik dari anggota tim maupun kontributor lain, tunduk pada MIT License yang sama. Dengan berkontribusi, kontributor menyetujui bahwa kontribusinya dilisensikan di bawah MIT License.
+MIT. See [LICENSE](LICENSE) for the full text. The original copyright notice is preserved, and all contributions to Geolof are licensed under the same terms.
