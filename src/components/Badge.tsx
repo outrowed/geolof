@@ -18,3 +18,7 @@ export function Badge({ type, className = "" }: BadgeProps) {
 
     return <span className={classes}>{isLost ? "Hilang" : "Ditemukan"}</span>;
 }
+
+export function MetadataBadge({ children }: { children: string }) {
+    return <span className={styles.metadata}>{children}</span>;
+}

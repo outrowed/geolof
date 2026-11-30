@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
 import type { ReportSummary } from "../lib/api";
 import { formatDate } from "../lib/dates";
-import { Badge } from "./Badge";
+import { Badge, MetadataBadge } from "./Badge";
 import styles from "./ReportCard.module.css";
+import surface from "./Surface.module.css";
 
 interface ReportCardProps {
     report: ReportSummary;
@@ -14,10 +15,15 @@ export function ReportCard({ report }: ReportCardProps) {
     return (
         <Link
             to={`/report/${encodeURIComponent(report.id)}`}
-            className={`${styles.card}${hasPhoto ? "" : ` ${styles.noPhoto}`}${
-                report.reportType === "LOST" ? ` ${styles.lost}` : ""
-            }`}
+            className={`${surface.surface} ${styles.card}`}
         >
+            {!hasPhoto ? (
+                <span
+                    aria-hidden="true"
+                    className={styles.accent}
+                    data-lost={report.reportType === "LOST" ? "" : undefined}
+                />
+            ) : null}
             {hasPhoto ? (
                 <div className={styles.media}>
                     <img
@@ -30,11 +36,7 @@ export function ReportCard({ report }: ReportCardProps) {
             ) : null}
 
             <div className={styles.body}>
-                {hasPhoto ? null : (
-                    <div className={styles.badgeRow}>
-                        <Badge type={report.reportType} />
-                    </div>
-                )}
+                {hasPhoto ? null : <Badge type={report.reportType} />}
 
                 <h3 className={styles.title}>{report.itemName}</h3>
 
@@ -48,7 +50,9 @@ export function ReportCard({ report }: ReportCardProps) {
                     <span>{formatDate(report.createdAt)}</span>
                 </div>
 
-                <span className={styles.chip}>{report.category.name}</span>
+                <div className={styles.category}>
+                    <MetadataBadge>{report.category.name}</MetadataBadge>
+                </div>
             </div>
         </Link>
     );

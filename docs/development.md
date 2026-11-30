@@ -84,15 +84,17 @@ Frontend adalah aplikasi React yang memanggil API sungguhan; tidak ada lagi peny
 
 | Halaman | Route | Sumber data |
 | --- | --- | --- |
-| Daftar laporan | `/` | `GET /reports` dengan pencarian, filter, dan pagination |
+| Beranda | `/` | Statis |
+| Daftar laporan | `/reports` | `GET /reports` dengan pencarian, filter, dan pagination |
 | Detail laporan | `/report/:id` | `GET /reports/:id` |
 | Buat laporan | `/new` | `POST /reports` |
+| Design system | `/design` | Katalog komponen; hanya di server dev |
 
 Kategori dan lokasi diambil dari `GET /categories` dan `GET /locations`, jadi menambah data di database langsung muncul di formulir.
 
 `src/lib/api.ts` adalah satu-satunya lapisan yang menyentuh jaringan. Base URL relatif (`/api/v1`), sehingga browser, Vite, dan preview semuanya bekerja tanpa konfigurasi CORS.
 
-Styling memakai CSS Modules (`*.module.css`); `src/styles/global.css` hanya berisi reset dan token.
+Styling memakai CSS Modules (`*.module.css`); `src/styles/tokens.css` mendefinisikan token semantik, dan `src/styles/global.css` memuat reset serta gaya dasar. Lihat [panduan design system](design-system.md).
 
 ## Perintah berguna
 

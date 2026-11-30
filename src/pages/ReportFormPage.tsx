@@ -3,7 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
+import { Input, Select, Textarea } from "../components/Control";
 import { Field, FieldErrors } from "../components/Field";
+import layout from "../components/Layout.module.css";
+import { Notice } from "../components/Notice";
+import { ReportTypeField } from "../components/ReportTypeField";
+import surface from "../components/Surface.module.css";
 import type { CategoryView, LocationView } from "../lib/api";
 import {
     ApiError,
@@ -13,7 +18,7 @@ import {
 } from "../lib/api";
 import { toE164 } from "../lib/contact";
 import { todayIso } from "../lib/dates";
-import { CONTACT_METHODS, contactOf, REPORT_TYPES } from "../lib/options";
+import { CONTACT_METHODS, contactOf } from "../lib/options";
 import type { ReportFormErrors, ReportFormValues } from "../lib/validation";
 import {
     DESCRIPTION_LIMIT,
@@ -154,7 +159,6 @@ export function ReportFormPage() {
             `[name="${firstField}"]`,
         );
 
-        element?.scrollIntoView({ behavior: "smooth", block: "center" });
         element?.focus();
     }
 
@@ -254,11 +258,11 @@ export function ReportFormPage() {
 
     return (
         <Container narrow>
-            <Link to="/reports" className={styles.backLink}>
+            <Link to="/reports" className={layout.backLink}>
                 ← Kembali ke semua laporan
             </Link>
 
-            <div className={styles.card}>
+            <div className={`${surface.surface} ${styles.card}`}>
                 <h1 className={styles.title}>Buat laporan</h1>
                 <p className={styles.muted}>
                     Laporan bersifat publik. Hanya metode kontak yang kamu pilih
@@ -266,46 +270,27 @@ export function ReportFormPage() {
                 </p>
 
                 {serverError ? (
-                    <p className={styles.notice} role="alert">
+                    <Notice
+                        tone="danger"
+                        role="alert"
+                        className={styles.feedback}
+                    >
                         {serverError}
-                    </p>
+                    </Notice>
                 ) : null}
 
-                <form ref={formRef} onSubmit={handleSubmit} noValidate>
-                    <fieldset className={styles.typeToggle}>
-                        <legend>Ada apa?</legend>
-
-                        {REPORT_TYPES.map((type) => (
-                            <label
-                                key={type.value}
-                                className={`${styles.typeOption} ${
-                                    type.value === "LOST"
-                                        ? styles.typeLost
-                                        : styles.typeFound
-                                }`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="type"
-                                    value={type.value}
-                                    checked={form.type === type.value}
-                                    onChange={() => update("type", type.value)}
-                                />
-                                <span>
-                                    <strong>
-                                        {type.value === "LOST"
-                                            ? "Saya kehilangan barang"
-                                            : "Saya menemukan barang"}
-                                    </strong>
-                                    <small>
-                                        {type.value === "LOST"
-                                            ? "Sedang mencari sesuatu yang saya hilangkan"
-                                            : "Saya menyimpan barang milik orang lain"}
-                                    </small>
-                                </span>
-                            </label>
-                        ))}
-                    </fieldset>
+                <form
+                    className={styles.form}
+                    ref={formRef}
+                    onSubmit={handleSubmit}
+                    noValidate
+                >
+                    <ReportTypeField
+                        legend="Ada apa?"
+                        name="type"
+                        value={form.type}
+                        onChange={(type) => update("type", type)}
+                    />
 
                     <FieldErrors errors={errors} />
 
@@ -315,7 +300,7 @@ export function ReportFormPage() {
                         required
                         error={errors.title}
                     >
-                        <input
+                        <Input
                             id="title"
                             name="title"
                             type="text"
@@ -335,7 +320,7 @@ export function ReportFormPage() {
                             required
                             error={errors.categorySlug}
                         >
-                            <select
+                            <Select
                                 id="categorySlug"
                                 name="categorySlug"
                                 value={form.categorySlug}
@@ -352,7 +337,7 @@ export function ReportFormPage() {
                                         {category.name}
                                     </option>
                                 ))}
-                            </select>
+                            </Select>
                         </Field>
 
                         <Field
@@ -361,7 +346,7 @@ export function ReportFormPage() {
                             required
                             error={errors.locationSlug}
                         >
-                            <select
+                            <Select
                                 id="locationSlug"
                                 name="locationSlug"
                                 value={form.locationSlug}
@@ -378,7 +363,7 @@ export function ReportFormPage() {
                                         {location.name}
                                     </option>
                                 ))}
-                            </select>
+                            </Select>
                         </Field>
                     </div>
 
@@ -389,7 +374,7 @@ export function ReportFormPage() {
                             required
                             error={errors.categoryOther}
                         >
-                            <input
+                            <Input
                                 id="categoryOther"
                                 name="categoryOther"
                                 type="text"
@@ -414,7 +399,7 @@ export function ReportFormPage() {
                         optionalLabel={isOtherLocation ? undefined : "opsional"}
                         error={errors.room}
                     >
-                        <input
+                        <Input
                             id="room"
                             name="room"
                             type="text"
@@ -437,7 +422,7 @@ export function ReportFormPage() {
                         required
                         error={errors.date}
                     >
-                        <input
+                        <Input
                             id="date"
                             name="date"
                             type="date"
@@ -456,7 +441,7 @@ export function ReportFormPage() {
                         hint={`${form.description.length}/${DESCRIPTION_LIMIT}`}
                         error={errors.description}
                     >
-                        <textarea
+                        <Textarea
                             id="description"
                             name="description"
                             rows={4}
@@ -470,20 +455,21 @@ export function ReportFormPage() {
                     </Field>
 
                     <div className={styles.photoBox}>
-                        <label htmlFor="photo">Foto barang (opsional)</label>
-                        <p className={styles.hint}>
-                            JPEG, PNG, atau WebP, maksimal 5 MB. Satu foto per
-                            laporan.
-                        </p>
-
-                        <input
-                            ref={photoInputRef}
-                            id="photo"
+                        <Field
                             name="photo"
-                            type="file"
-                            accept={PHOTO_TYPES.join(",")}
-                            onChange={handlePhotoChange}
-                        />
+                            label="Foto barang"
+                            optionalLabel="opsional"
+                            hint="JPEG, PNG, atau WebP, maksimal 5 MB. Satu foto per laporan."
+                            error={photoIssue ?? undefined}
+                        >
+                            <Input
+                                ref={photoInputRef}
+                                name="photo"
+                                type="file"
+                                accept={PHOTO_TYPES.join(",")}
+                                onChange={handlePhotoChange}
+                            />
+                        </Field>
 
                         {photo ? (
                             <div className={styles.photoPreview}>
@@ -503,12 +489,6 @@ export function ReportFormPage() {
                                 </div>
                             </div>
                         ) : null}
-
-                        {photoIssue ? (
-                            <p className={styles.photoError} role="alert">
-                                {photoIssue}
-                            </p>
-                        ) : null}
                     </div>
 
                     <fieldset className={styles.contactBox}>
@@ -524,7 +504,7 @@ export function ReportFormPage() {
                                 name="contactMethod"
                                 required
                             >
-                                <select
+                                <Select
                                     id="contactMethod"
                                     name="contactMethod"
                                     value={form.contactMethod}
@@ -543,7 +523,7 @@ export function ReportFormPage() {
                                             {method.label}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                             </Field>
 
                             <Field
@@ -552,7 +532,7 @@ export function ReportFormPage() {
                                 required
                                 error={errors.contactValue}
                             >
-                                <input
+                                <Input
                                     id="contactValue"
                                     name="contactValue"
                                     type={contact.type}

@@ -1,8 +1,13 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
     plugins: [react()],
+    define: {
+        __GEOLOF_DESIGN_SYSTEM__: JSON.stringify(
+            command === "serve" && !isPreview,
+        ),
+    },
     server: {
         host: "127.0.0.1",
         port: 5273,
@@ -18,4 +23,4 @@ export default defineConfig({
         outDir: "dist/client",
         emptyOutDir: true,
     },
-});
+}));

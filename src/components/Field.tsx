@@ -1,5 +1,11 @@
-import type { ReactNode } from "react";
+import {
+    type AriaAttributes,
+    cloneElement,
+    type ReactElement,
+    useId,
+} from "react";
 import styles from "./Field.module.css";
+import { Notice } from "./Notice";
 
 interface FieldProps {
     label: string;
@@ -8,7 +14,8 @@ interface FieldProps {
     optionalLabel?: string;
     hint?: string;
     error?: string;
-    children: ReactNode;
+    className?: string;
+    children: ReactElement<AriaAttributes & { id?: string }>;
 }
 
 export function Field({
@@ -18,48 +25,75 @@ export function Field({
     optionalLabel,
     hint,
     error,
+    className,
     children,
 }: FieldProps) {
-    const invalid = Boolean(error);
+    const id = useId();
+    const hintId = `${id}-hint`;
+    const errorId = `${id}-error`;
+    const describedBy = [
+        children.props["aria-describedby"],
+        hint && hintId,
+        error && errorId,
+    ]
+        .filter(Boolean)
+        .join(" ");
 
     return (
-        <div
-            className={`${styles.field}${invalid ? ` ${styles.invalid}` : ""}`}
-        >
-            <label htmlFor={name}>
+        <div className={[styles.field, className].filter(Boolean).join(" ")}>
+            <label htmlFor={name} className={styles.label}>
                 {label}
-                {required ? <span className={styles.req}> *</span> : null}
+                {required ? (
+                    <span aria-hidden="true" className={styles.required}>
+                        {" "}
+                        *
+                    </span>
+                ) : null}
                 {optionalLabel ? (
                     <span className={styles.optional}> ({optionalLabel})</span>
                 ) : null}
             </label>
-
-            {children}
-
-            {hint ? <p className={styles.hint}>{hint}</p> : null}
-            {error ? <p className={styles.error}>{error}</p> : null}
+            {cloneElement(children, {
+                id: name,
+                "aria-describedby": describedBy || undefined,
+                "aria-invalid": error ? true : children.props["aria-invalid"],
+                "aria-required": required
+                    ? true
+                    : children.props["aria-required"],
+            })}
+            {hint ? (
+                <p id={hintId} className={styles.hint}>
+                    {hint}
+                </p>
+            ) : null}
+            {error ? (
+                <p id={errorId} className={styles.error}>
+                    {error}
+                </p>
+            ) : null}
         </div>
     );
 }
 
-interface FieldErrorsProps {
+export function FieldErrors({
+    errors,
+}: {
     errors?: Record<string, string | undefined>;
-}
-
-export function FieldErrors({ errors }: FieldErrorsProps) {
+}) {
     const entries = Object.entries(errors ?? {}).filter(
         ([, message]) => message,
     );
-
     if (entries.length === 0) {
         return null;
     }
 
     return (
-        <ul className={styles.summary}>
-            {entries.map(([field, message]) => (
-                <li key={field}>{message}</li>
-            ))}
-        </ul>
+        <Notice tone="danger" role="alert">
+            <ul className={styles.summary}>
+                {entries.map(([field, message]) => (
+                    <li key={field}>{message}</li>
+                ))}
+            </ul>
+        </Notice>
     );
 }

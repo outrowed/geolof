@@ -1,15 +1,17 @@
 .toast {
     position: fixed;
-    bottom: 1.4rem;
-    left: 50%;
+    inset-block-end: var(--space-6);
+    inset-inline-start: 50%;
     transform: translateX(-50%);
-    z-index: 10;
+    z-index: var(--layer-notification);
+    width: max-content;
     max-width: min(90vw, 26rem);
-    padding: 0.85rem 1.2rem;
-    border-radius: 12px;
-    background: var(--blue-900);
-    color: #fff;
-    box-shadow: var(--shadow-hover);
-    font-weight: 600;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-card);
+    background: var(--color-notice);
+    color: var(--color-on-notice);
+    box-shadow: var(--shadow-raised);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     text-align: center;
 }

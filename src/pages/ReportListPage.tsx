@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
+import { Input, Select } from "../components/Control";
+import { Field } from "../components/Field";
 import { ReportCard } from "../components/ReportCard";
+import surface from "../components/Surface.module.css";
 import type {
     CategoryView,
     LocationView,
@@ -225,24 +228,26 @@ export function ReportListPage() {
 
             <Container>
                 <form
-                    className={styles.filters}
+                    className={`${surface.surface} ${styles.filters}`}
                     autoComplete="off"
                     onSubmit={(event) => event.preventDefault()}
                 >
-                    <div className={`${styles.field} ${styles.search}`}>
-                        <label htmlFor="filter-search">Cari nama barang</label>
-                        <input
+                    <Field
+                        name="filter-search"
+                        label="Cari nama barang"
+                        className={styles.search}
+                    >
+                        <Input
                             id="filter-search"
                             type="search"
                             value={query}
                             placeholder="mis. dompet hitam, charger laptop…"
                             onChange={(event) => setQuery(event.target.value)}
                         />
-                    </div>
+                    </Field>
 
-                    <div className={styles.field}>
-                        <label htmlFor="filter-type">Jenis laporan</label>
-                        <select
+                    <Field name="filter-type" label="Jenis laporan">
+                        <Select
                             id="filter-type"
                             value={filters.type}
                             onChange={(event) =>
@@ -255,12 +260,11 @@ export function ReportListPage() {
                                     {type.label}
                                 </option>
                             ))}
-                        </select>
-                    </div>
+                        </Select>
+                    </Field>
 
-                    <div className={styles.field}>
-                        <label htmlFor="filter-category">Kategori</label>
-                        <select
+                    <Field name="filter-category" label="Kategori">
+                        <Select
                             id="filter-category"
                             value={filters.category}
                             onChange={(event) =>
@@ -273,12 +277,11 @@ export function ReportListPage() {
                                     {option.label}
                                 </option>
                             ))}
-                        </select>
-                    </div>
+                        </Select>
+                    </Field>
 
-                    <div className={styles.field}>
-                        <label htmlFor="filter-location">Lokasi</label>
-                        <select
+                    <Field name="filter-location" label="Lokasi">
+                        <Select
                             id="filter-location"
                             value={filters.location}
                             onChange={(event) =>
@@ -291,8 +294,8 @@ export function ReportListPage() {
                                     {option.label}
                                 </option>
                             ))}
-                        </select>
-                    </div>
+                        </Select>
+                    </Field>
 
                     <Button
                         variant="ghost"
@@ -314,7 +317,7 @@ export function ReportListPage() {
                 </div>
 
                 {status === "error" ? (
-                    <div className={styles.empty}>
+                    <div className={`${surface.surface} ${styles.empty}`}>
                         <h2>Gagal memuat laporan</h2>
                         <p>{errorMessage}</p>
                         <Button variant="blue" onClick={retry}>
@@ -334,7 +337,7 @@ export function ReportListPage() {
                 ) : null}
 
                 {status === "ready" && reports.length === 0 ? (
-                    <div className={styles.empty}>
+                    <div className={`${surface.surface} ${styles.empty}`}>
                         <h2>Tidak ada laporan yang cocok</h2>
                         <p>
                             Coba kata kunci lain atau hapus filter. Jika barang

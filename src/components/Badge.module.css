@@ -1,18 +1,30 @@
+.badge,
+.metadata {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    overflow-wrap: anywhere;
+}
+
 .badge {
-    display: inline-block;
-    padding: 0.25rem 0.7rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: #fff;
+    color: var(--color-on-status);
 }
 
 .lost {
-    background: var(--red-600);
+    background: var(--color-status-lost);
 }
 
 .found {
-    background: var(--blue-600);
+    background: var(--color-status-found);
+}
+
+.metadata {
+    background: var(--color-surface-subtle);
+    color: var(--color-link);
 }

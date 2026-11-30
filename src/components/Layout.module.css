@@ -1,8 +1,19 @@
 .container {
-    width: min(1120px, 100% - 2rem);
+    width: min(var(--layout-max), 100% - 2 * var(--layout-gutter));
     margin-inline: auto;
 }
 
 .narrow {
-    width: min(780px, 100% - 2rem);
+    width: min(var(--layout-narrow), 100% - 2 * var(--layout-gutter));
+}
+
+.backLink {
+    display: inline-block;
+    margin-block: var(--space-6) var(--space-4);
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+}
+
+.backLink:hover {
+    text-decoration: underline;
 }

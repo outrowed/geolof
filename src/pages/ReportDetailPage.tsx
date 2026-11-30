@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
+import layout from "../components/Layout.module.css";
+import surface from "../components/Surface.module.css";
 import type { ReportDetail } from "../lib/api";
 import { ApiError, fetchReport } from "../lib/api";
 import { contactHref } from "../lib/contact";
@@ -60,7 +62,7 @@ export function ReportDetailPage() {
     if (status === "loading") {
         return (
             <Container narrow>
-                <Link to="/reports" className={styles.backLink}>
+                <Link to="/reports" className={layout.backLink}>
                     ← Kembali ke semua laporan
                 </Link>
                 <p className={styles.loading}>Memuat laporan…</p>
@@ -71,11 +73,11 @@ export function ReportDetailPage() {
     if (status === "error" || !report) {
         return (
             <Container narrow>
-                <Link to="/reports" className={styles.backLink}>
+                <Link to="/reports" className={layout.backLink}>
                     ← Kembali ke semua laporan
                 </Link>
 
-                <div className={styles.empty}>
+                <div className={`${surface.surface} ${styles.empty}`}>
                     <h2>Laporan tidak ditemukan</h2>
                     <p>{message}</p>
                     <Button as={Link} to="/reports" variant="blue">
@@ -120,11 +122,11 @@ export function ReportDetailPage() {
 
     return (
         <Container narrow>
-            <Link to="/reports" className={styles.backLink}>
+            <Link to="/reports" className={layout.backLink}>
                 ← Kembali ke semua laporan
             </Link>
 
-            <article className={styles.card}>
+            <article className={`${surface.surface} ${styles.card}`}>
                 {report.imageUrl ? (
                     <div className={styles.media}>
                         <img

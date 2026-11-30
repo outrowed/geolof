@@ -1,49 +1,45 @@
-import type { ComponentPropsWithoutRef, ElementType, ReactNode } from "react";
+import type { ComponentPropsWithoutRef } from "react";
+import type { Link } from "react-router-dom";
 import styles from "./Button.module.css";
 
-const VARIANTS = {
+const variants = {
     red: styles.red,
     blue: styles.blue,
     light: styles.light,
     ghost: styles.ghost,
-} as const;
+};
+export type ButtonVariant = keyof typeof variants;
 
-export type ButtonVariant = keyof typeof VARIANTS;
+type SharedProps = { variant?: ButtonVariant; size?: "sm" };
+type ButtonProps = SharedProps &
+    (
+        | ({ as?: "button" } & ComponentPropsWithoutRef<"button">)
+        | ({ as: "a"; disabled?: never } & ComponentPropsWithoutRef<"a">)
+        | ({ as: typeof Link; disabled?: never } & ComponentPropsWithoutRef<
+              typeof Link
+          >)
+    );
 
-interface ButtonProps {
-    as?: ElementType;
-    variant?: ButtonVariant;
-    size?: "sm";
-    className?: string;
-    children?: ReactNode;
-    [key: string]: unknown;
-}
-
-export function Button({
-    as: Component = "button",
-    variant = "blue",
-    size,
-    className = "",
-    ...rest
-}: ButtonProps) {
-    const classes = [
+export function Button({ variant = "blue", size, ...props }: ButtonProps) {
+    const className = [
         styles.btn,
-        VARIANTS[variant] ?? styles.blue,
-        size === "sm" ? styles.sm : "",
-        className,
+        variants[variant],
+        size === "sm" && styles.sm,
+        props.className,
     ]
         .filter(Boolean)
         .join(" ");
 
-    if (Component !== "button") {
-        return <Component className={classes} {...rest} />;
+    if (props.as === "a") {
+        const { as: _as, ...linkProps } = props;
+        return <a {...linkProps} className={className} />;
     }
 
-    return (
-        <button
-            type="button"
-            className={classes}
-            {...(rest as ComponentPropsWithoutRef<"button">)}
-        />
-    );
+    if ("to" in props) {
+        const { as: RouterLink, ...linkProps } = props;
+        return <RouterLink {...linkProps} className={className} />;
+    }
+
+    const { as: _as, type = "button", ...buttonProps } = props;
+    return <button {...buttonProps} type={type} className={className} />;
 }

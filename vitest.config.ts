@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+    define: { __GEOLOF_DESIGN_SYSTEM__: "true" },
     test: {
         environment: "node",
         // Component suites opt into jsdom with a `@vitest-environment` comment.
