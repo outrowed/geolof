@@ -3,6 +3,7 @@ import { type MapRef, Marker } from "react-map-gl/maplibre";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { GeoMap } from "../components/GeoMap";
+import { MapCategoryIcon } from "../components/MapCategoryIcon";
 import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
 import type { ReportSummary } from "../lib/api";
@@ -81,6 +82,7 @@ export function MapPage() {
                                     className={styles.pin}
                                     type="button"
                                     aria-label={`Pin: ${report.itemName}`}
+                                    data-type={report.reportType}
                                     aria-pressed={selected?.id === report.id}
                                     onClick={(event) => {
                                         lastButton.current =
@@ -88,7 +90,9 @@ export function MapPage() {
                                         setSelectedId(report.id);
                                     }}
                                 >
-                                    <span aria-hidden="true">!</span>
+                                    <MapCategoryIcon
+                                        category={report.category.slug}
+                                    />
                                 </button>
                             </Marker>
                         ) : null,

@@ -18,6 +18,7 @@ const report = {
     itemName: "Dompet ungu",
     category: { id: "bag", slug: "bag", name: "Tas" },
     location: { id: "library", slug: "library", name: "Perpustakaan" },
+    locationArea: "Perpustakaan",
     locationDetail: "Meja baca lantai 2",
     latitude: -6.3645,
     longitude: 106.8287,
@@ -186,4 +187,34 @@ it("shows a retry state when the map report request fails", async () => {
         "Periksa koneksi lalu coba lagi.",
     );
     expect(screen.getByRole("button", { name: "Coba lagi" })).toBeTruthy();
+});
+
+it("uses a category icon and the same fallback for unknown and other categories", async () => {
+    stubMapApi({
+        ...reportPage,
+        data: [
+            report,
+            {
+                ...report,
+                id: "report-other",
+                itemName: "Lainnya",
+                category: { ...report.category, slug: "other" },
+            },
+            {
+                ...report,
+                id: "report-unknown",
+                itemName: "Tidak dikenal",
+                category: { ...report.category, slug: "new-category" },
+            },
+        ],
+    });
+    renderPath("/map");
+    async function path(name: string) {
+        const pin = await screen.findByRole("button", { name: `Pin: ${name}` });
+        return pin.querySelector("svg path")?.getAttribute("d");
+    }
+    const fallback = await path("Lainnya");
+    expect(fallback).toBeTruthy();
+    expect(await path("Tidak dikenal")).toBe(fallback);
+    expect(await path("Dompet ungu")).not.toBe(fallback);
 });

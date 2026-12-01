@@ -90,6 +90,10 @@
     cursor: pointer;
 }
 
+.pin[data-type="FOUND"] {
+    background: var(--color-status-found);
+}
+
 .pin[aria-pressed="true"] {
     background: var(--color-primary);
 }
