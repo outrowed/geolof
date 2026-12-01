@@ -4,13 +4,20 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { GeoMap } from "../components/GeoMap";
 import { MapCategoryIcon } from "../components/MapCategoryIcon";
+import { MapOverlay, type ScreenPoint } from "../components/MapOverlay";
 import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
 import type { ReportSummary } from "../lib/api";
 import { fetchMapReports } from "../lib/api";
 import { campusName } from "../lib/campus-places";
 import { formatDate } from "../lib/dates";
-import { mapLink, osmLink, pointFromSearch } from "../lib/map-links";
+import {
+    type MapPoint,
+    mapLink,
+    osmLink,
+    pointFromSearch,
+    reportAtPoint,
+} from "../lib/map-links";
 import { mapHome, showCampus } from "../lib/map-settings";
 import { reportTypeLabel } from "../lib/options";
 import styles from "./MapPage.module.css";
@@ -26,6 +33,11 @@ export function MapPage() {
     );
     const [request, setRequest] = useState(() => new AbortController());
     const [map, setMap] = useState<MapRef | null>(null);
+    const [menu, setMenu] = useState<{
+        point: MapPoint;
+        anchor: ScreenPoint;
+    } | null>(null);
+    const menuButton = useRef<HTMLButtonElement>(null);
     const lastButton = useRef<HTMLButtonElement | null>(null);
     const selected =
         reports.find(
@@ -68,6 +80,10 @@ export function MapPage() {
                     key={params.toString()}
                     initialView={initialView}
                     onReady={setMap}
+                    onContextPick={(point, anchor) => {
+                        setSelectedId(null);
+                        setMenu({ point, anchor });
+                    }}
                 >
                     {reports.map((report) =>
                         report.latitude !== null &&
@@ -150,7 +166,53 @@ export function MapPage() {
                     ) : null}
                 </div>
             </section>
-            {active ? (
+            <div className={styles.mapHint}>
+                <span>Klik kanan untuk melaporkan barang di titik itu.</span>
+                <Button
+                    size="sm"
+                    variant="light"
+                    disabled={!map}
+                    onClick={(event) => {
+                        if (!map) return;
+                        menuButton.current = event.currentTarget;
+                        const center = map.getCenter().wrap();
+                        const container = map.getContainer();
+                        setSelectedId(null);
+                        setMenu({
+                            point: {
+                                longitude: center.lng,
+                                latitude: center.lat,
+                            },
+                            anchor: {
+                                x: container.clientWidth / 2,
+                                y: container.clientHeight / 2,
+                            },
+                        });
+                    }}
+                >
+                    Lapor di tengah peta
+                </Button>
+            </div>
+            {menu ? (
+                <MapOverlay
+                    anchor={menu.anchor}
+                    label="Aksi peta"
+                    onDismiss={(restoreFocus) => {
+                        setMenu(null);
+                        if (restoreFocus) menuButton.current?.focus();
+                    }}
+                >
+                    <Button
+                        as={Link}
+                        to={reportAtPoint(menu.point)}
+                        size="sm"
+                        variant="blue"
+                    >
+                        Laporkan barang hilang di sini
+                    </Button>
+                </MapOverlay>
+            ) : null}
+            {active && !menu ? (
                 <section
                     className={`${surface.surface} ${styles.details}`}
                     aria-labelledby="selected-location"

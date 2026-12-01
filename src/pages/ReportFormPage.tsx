@@ -21,7 +21,7 @@ import {
 import { inCampusView } from "../lib/campus-places";
 import { toE164 } from "../lib/contact";
 import { todayIso } from "../lib/dates";
-import { coordinates } from "../lib/map-links";
+import { coordinates, pointFromSearch } from "../lib/map-links";
 import { mapHome } from "../lib/map-settings";
 import { CONTACT_METHODS, contactOf } from "../lib/options";
 import { useAccount } from "../lib/use-account";
@@ -82,6 +82,7 @@ export function ReportFormPage() {
                                 params.get("type") === "FOUND"
                                     ? "found"
                                     : "report",
+                                pointFromSearch(params),
                             )}
                         >
                             Masuk dengan SSO UI
@@ -103,6 +104,7 @@ function ReportForm() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const presetType = searchParams.get("type");
+    const presetPoint = pointFromSearch(searchParams);
 
     const [form, setForm] = useState<ReportFormValues>({
         ...emptyForm,
@@ -114,8 +116,12 @@ function ReportForm() {
     const [submitting, setSubmitting] = useState(false);
     const [photo, setPhoto] = useState<File | null>(null);
     const [photoIssue, setPhotoIssue] = useState<string | null>(null);
-    const [latitude, setLatitude] = useState("");
-    const [longitude, setLongitude] = useState("");
+    const [latitude, setLatitude] = useState(
+        presetPoint?.latitude.toFixed(6) ?? "",
+    );
+    const [longitude, setLongitude] = useState(
+        presetPoint?.longitude.toFixed(6) ?? "",
+    );
     const [coordinateIssue, setCoordinateIssue] = useState("");
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [categories, setCategories] = useState<CategoryView[]>([]);
@@ -468,7 +474,11 @@ function ReportForm() {
                         </p>
                         <div className={styles.mapPicker}>
                             <GeoMap
-                                initialView={mapHome}
+                                initialView={
+                                    presetPoint
+                                        ? { ...presetPoint, zoom: 17 }
+                                        : mapHome
+                                }
                                 embedded
                                 onPick={(next) => {
                                     setLatitude(next.latitude.toFixed(6));

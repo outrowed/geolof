@@ -19,6 +19,21 @@ const FLOW_LIFETIME_MS = 10 * 60 * 1000;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const CALLBACK = "/api/v1/auth/cas/callback";
 
+function reportPoint(next: string, lng: unknown, lat: unknown) {
+    const decimal = /^-?\d{1,3}(?:\.\d{1,6})?$/u;
+    if (
+        next === "account" ||
+        typeof lng !== "string" ||
+        typeof lat !== "string" ||
+        !decimal.test(lng) ||
+        !decimal.test(lat) ||
+        Math.abs(Number(lng)) > 180 ||
+        Math.abs(Number(lat)) > 85.051128
+    )
+        return null;
+    return { lng, lat };
+}
+
 function cookieToken(request: Request, name: string) {
     const values = (request.get("cookie") ?? "")
         .split(";")
@@ -99,10 +114,18 @@ export function createAuth({
         next();
     };
 
-    function serviceUrl(state: string, next: "report" | "found" | "account") {
+    function serviceUrl(
+        state: string,
+        next: "report" | "found" | "account",
+        point: ReturnType<typeof reportPoint>,
+    ) {
         const service = new URL(CALLBACK, publicOrigin);
         service.searchParams.set("state", state);
         service.searchParams.set("next", next);
+        if (point) {
+            service.searchParams.set("lng", point.lng);
+            service.searchParams.set("lat", point.lat);
+        }
         return service.href;
     }
 
@@ -119,7 +142,15 @@ export function createAuth({
             maxAge: FLOW_LIFETIME_MS,
         });
         response.redirect(
-            casUrl(casBase, "login", serviceUrl(state, next)).href,
+            casUrl(
+                casBase,
+                "login",
+                serviceUrl(
+                    state,
+                    next,
+                    reportPoint(next, request.query.lng, request.query.lat),
+                ),
+            ).href,
         );
     });
 
@@ -139,10 +170,11 @@ export function createAuth({
             return;
         }
 
+        const point = reportPoint(next, request.query.lng, request.query.lat);
         try {
             const identity = await validateCasTicket(
                 casBase,
-                serviceUrl(state, next),
+                serviceUrl(state, next, point),
                 ticket,
             );
             const account = identity
@@ -160,13 +192,16 @@ export function createAuth({
                 ...cookieOptions,
                 maxAge: SESSION_LIFETIME_MS,
             });
+            const destination = new URLSearchParams({
+                type: next === "found" ? "FOUND" : "LOST",
+            });
+            if (point) {
+                destination.set("lng", point.lng);
+                destination.set("lat", point.lat);
+            }
             response.redirect(
                 303,
-                next === "found"
-                    ? "/new?type=FOUND"
-                    : next === "report"
-                      ? "/new?type=LOST"
-                      : "/account",
+                next === "account" ? "/account" : `/new?${destination}`,
             );
         } catch {
             response.redirect(303, "/account?error=unavailable");

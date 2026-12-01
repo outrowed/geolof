@@ -77,11 +77,28 @@ vi.mock("react-map-gl/maplibre", () => ({
     Map: ({
         children,
         mapStyle,
+        onContextMenu,
     }: {
         children: ReactNode;
         mapStyle: string;
+        onContextMenu?: (event: object) => void;
     }) => (
         <div data-testid="map-renderer" data-style={mapStyle}>
+            <button
+                type="button"
+                onContextMenu={(originalEvent) =>
+                    onContextMenu?.({
+                        originalEvent,
+                        lngLat: {
+                            wrap: () => ({ lng: 106.8287 }),
+                            lat: -6.3645,
+                        },
+                        point: { x: 100, y: 100 },
+                    })
+                }
+            >
+                Permukaan peta uji
+            </button>
             {children}
         </div>
     ),
@@ -217,4 +234,20 @@ it("uses a category icon and the same fallback for unknown and other categories"
     expect(fallback).toBeTruthy();
     expect(await path("Tidak dikenal")).toBe(fallback);
     expect(await path("Dompet ungu")).not.toBe(fallback);
+});
+
+it("offers a prefilled lost report where the visitor right-clicks", async () => {
+    stubMapApi();
+    renderPath("/map");
+    fireEvent.contextMenu(
+        await screen.findByRole("button", { name: "Permukaan peta uji" }),
+    );
+    const panel = screen.getByRole("dialog", { name: "Aksi peta" });
+    expect(
+        within(panel)
+            .getByRole("link", { name: "Laporkan barang hilang di sini" })
+            .getAttribute("href"),
+    ).toBe("/new?type=LOST&lng=106.828700&lat=-6.364500");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Aksi peta" })).toBeNull();
 });

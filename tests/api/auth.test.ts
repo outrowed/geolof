@@ -109,9 +109,12 @@ describe("CAS identity parser", () => {
 
 describe("SSO UI CAS2 sign-in", () => {
     it("accepts any SSO UI account, creates one local account, and guards report publishing", async () => {
-        const login = await fetch(`${apiBase}/auth/login?next=report`, {
-            redirect: "manual",
-        });
+        const login = await fetch(
+            `${apiBase}/auth/login?next=report&lng=106.828700&lat=-6.364500`,
+            {
+                redirect: "manual",
+            },
+        );
         expect(login.status).toBe(302);
         const loginUrl = new URL(login.headers.get("location") ?? "");
         expect(loginUrl.pathname).toBe("/cas2/login");
@@ -124,14 +127,16 @@ describe("SSO UI CAS2 sign-in", () => {
         expect(flow).toBeTruthy();
 
         const callback = await fetch(
-            `${apiBase}/auth/cas/callback?state=${state}&ticket=ticket-ok&next=report`,
+            `${apiBase}/auth/cas/callback?state=${state}&ticket=ticket-ok&next=report&lng=106.828700&lat=-6.364500`,
             {
                 redirect: "manual",
                 headers: { Cookie: `geolof_cas=${flow}` },
             },
         );
         expect(callback.status).toBe(303);
-        expect(callback.headers.get("location")).toBe("/new?type=LOST");
+        expect(callback.headers.get("location")).toBe(
+            "/new?type=LOST&lng=106.828700&lat=-6.364500",
+        );
         expect(validatedTicket).toBe("ticket-ok");
         expect(validatedService).toBe(service.href);
         const session = cookie(callback.headers, "geolof_session");

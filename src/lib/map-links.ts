@@ -54,3 +54,12 @@ export function osmLink(point: MapPoint) {
 
     return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
 }
+
+export function reportAtPoint(point: MapPoint) {
+    const params = new URLSearchParams({
+        type: "LOST",
+        lng: point.longitude.toFixed(6),
+        lat: point.latitude.toFixed(6),
+    });
+    return `/new?${params}`;
+}

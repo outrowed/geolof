@@ -85,3 +85,13 @@ describe("SSO account UI", () => {
         ).toBeNull();
     });
 });
+
+it("preserves the map coordinates in the sign-in link", async () => {
+    fetchAccount.mockResolvedValue(null);
+    renderPage("/new?type=LOST&lng=106.8287&lat=-6.3645");
+    expect(
+        (
+            await screen.findByRole("link", { name: "Masuk dengan SSO UI" })
+        ).getAttribute("href"),
+    ).toBe("/api/v1/auth/login?next=report&lng=106.828700&lat=-6.364500");
+});

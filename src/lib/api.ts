@@ -1,3 +1,5 @@
+import type { MapPoint } from "./map-links";
+
 /* Typed access to the report API.
  * Every request funnels through `request`, so error handling and the JSON
  * envelope stay in one place. */
@@ -273,8 +275,16 @@ export interface Account {
     displayName: string | null;
 }
 
-export function ssoLoginHref(next: "account" | "report" | "found" = "account") {
-    return `${API_BASE_URL}/auth/login?${new URLSearchParams({ next })}`;
+export function ssoLoginHref(
+    next: "account" | "report" | "found" = "account",
+    point?: MapPoint | null,
+) {
+    const params = new URLSearchParams({ next });
+    if (next !== "account" && point) {
+        params.set("lng", point.longitude.toFixed(6));
+        params.set("lat", point.latitude.toFixed(6));
+    }
+    return `${API_BASE_URL}/auth/login?${params}`;
 }
 
 export async function fetchAccount(

@@ -1,0 +1,15 @@
+.overlay {
+    position: absolute;
+    z-index: calc(var(--layer-site-chrome) + 1);
+    width: max-content;
+    max-width: min(22rem, calc(100% - 24px));
+    max-height: min(24rem, calc(100% - 24px));
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-raised);
+}

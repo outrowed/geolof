@@ -17,6 +17,7 @@ export default function OpenFreeMap({
     initialView,
     onReady,
     onPick,
+    onContextPick,
     children,
     className,
     embedded,
@@ -64,6 +65,20 @@ export default function OpenFreeMap({
                             setPhase("failed");
                         }
                     }}
+                    onContextMenu={
+                        onContextPick
+                            ? ({ lngLat, point, originalEvent }) => {
+                                  originalEvent.preventDefault();
+                                  onContextPick(
+                                      {
+                                          longitude: lngLat.wrap().lng,
+                                          latitude: lngLat.lat,
+                                      },
+                                      { x: point.x, y: point.y },
+                                  );
+                              }
+                            : undefined
+                    }
                     onClick={
                         onPick
                             ? ({ lngLat }) =>

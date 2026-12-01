@@ -97,3 +97,25 @@
 .pin[aria-pressed="true"] {
     background: var(--color-primary);
 }
+
+.mapHint {
+    position: absolute;
+    inset-inline-start: var(--layout-gutter);
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    max-width: calc(100% - 2 * var(--layout-gutter));
+    padding: var(--space-2);
+    border-radius: var(--radius-control);
+    background: var(--color-heading);
+    color: var(--color-on-primary);
+    --focus-color: var(--color-focus-inverse);
+    font-size: var(--text-xs);
+}
+
+@media (max-width: 40rem) {
+    .mapHint span {
+        display: none;
+    }
+}
