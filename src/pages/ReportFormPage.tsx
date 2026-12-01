@@ -1,9 +1,8 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type MapRef, Marker } from "react-map-gl/maplibre";
+import { Marker } from "react-map-gl/maplibre";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
-import { CampusNavigation } from "../components/CampusNavigation";
 import { Container } from "../components/Container";
 import { Input, Select, Textarea } from "../components/Control";
 import { Field, FieldErrors } from "../components/Field";
@@ -23,7 +22,7 @@ import { inCampusView } from "../lib/campus-places";
 import { toE164 } from "../lib/contact";
 import { todayIso } from "../lib/dates";
 import { coordinates } from "../lib/map-links";
-import { mapHome, showLandmark } from "../lib/map-settings";
+import { mapHome } from "../lib/map-settings";
 import { CONTACT_METHODS, contactOf } from "../lib/options";
 import { useAccount } from "../lib/use-account";
 import type { ReportFormErrors, ReportFormValues } from "../lib/validation";
@@ -115,7 +114,6 @@ function ReportForm() {
     const [submitting, setSubmitting] = useState(false);
     const [photo, setPhoto] = useState<File | null>(null);
     const [photoIssue, setPhotoIssue] = useState<string | null>(null);
-    const [map, setMap] = useState<MapRef | null>(null);
     const [latitude, setLatitude] = useState("");
     const [longitude, setLongitude] = useState("");
     const [coordinateIssue, setCoordinateIssue] = useState("");
@@ -468,17 +466,10 @@ function ReportForm() {
                             Opsional. Pilih titik terakhir barang terlihat;
                             laporan tanpa pin tetap dapat dikirim.
                         </p>
-                        <CampusNavigation
-                            disabled={!map}
-                            onPlace={(next) => {
-                                if (map) showLandmark(map, next);
-                            }}
-                        />
                         <div className={styles.mapPicker}>
                             <GeoMap
                                 initialView={mapHome}
                                 embedded
-                                onReady={setMap}
                                 onPick={(next) => {
                                     setLatitude(next.latitude.toFixed(6));
                                     setLongitude(next.longitude.toFixed(6));

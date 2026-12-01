@@ -4,13 +4,13 @@ import { type ReactNode, useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
-import {
-    campusBounds,
-    campusPlaces,
-    inCampusView,
-} from "../../src/lib/campus-places";
+import { campusPlaces, inCampusView } from "../../src/lib/campus-places";
 
-const camera = vi.hoisted(() => ({ fitBounds: vi.fn(), jumpTo: vi.fn() }));
+const camera = vi.hoisted(() => ({ jumpTo: vi.fn() }));
+vi.mock("../../src/lib/api", async (load) => ({
+    ...(await load<typeof import("../../src/lib/api")>()),
+    fetchMapReports: async () => [],
+}));
 
 vi.mock("../../src/components/GeoMap", () => ({
     GeoMap: ({
@@ -46,26 +46,22 @@ function preview(url: string) {
     );
 }
 
-it("fits the campus by default and jumps to the library before returning to campus", () => {
+it("resets the camera to the same campus view used on first load", () => {
     preview("/map");
     expect(
         JSON.parse(
             screen.getByTestId("campus-map").getAttribute("data-view") ?? "{}",
         ),
     ).toEqual({ longitude: 106.8285, latitude: -6.3645, zoom: 14.6 });
-    fireEvent.change(
-        screen.getByRole("combobox", { name: "Tempat di kampus" }),
-        { target: { value: "library" } },
-    );
-    expect(camera.jumpTo).toHaveBeenCalledWith({
-        center: [106.8297692, -6.3652396],
-        zoom: 17.5,
-    });
+    expect(
+        screen.queryByRole("combobox", { name: "Tempat di kampus" }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Kembali ke kampus" }));
-    expect(camera.fitBounds).toHaveBeenCalledWith(campusBounds, {
-        padding: 32,
-        maxZoom: 16,
-        duration: 0,
+    expect(camera.jumpTo).toHaveBeenCalledWith({
+        center: [106.8285, -6.3645],
+        zoom: 14.6,
+        bearing: 0,
+        pitch: 0,
     });
 });
 
@@ -76,7 +72,7 @@ it("opens a shared point without overriding it with the campus preset", () => {
             screen.getByTestId("campus-map").getAttribute("data-view") ?? "{}",
         ),
     ).toEqual({ longitude: 110.3, latitude: -7.9, zoom: 17 });
-    expect(camera.fitBounds).not.toHaveBeenCalled();
+    expect(camera.jumpTo).not.toHaveBeenCalled();
 });
 
 it("places every sourced landmark inside the displayed campus area", () => {

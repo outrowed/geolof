@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { type MapRef, Marker } from "react-map-gl/maplibre";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
-import { CampusNavigation } from "../components/CampusNavigation";
 import { GeoMap } from "../components/GeoMap";
 import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
@@ -11,7 +10,7 @@ import { fetchMapReports } from "../lib/api";
 import { campusName } from "../lib/campus-places";
 import { formatDate } from "../lib/dates";
 import { mapLink, osmLink, pointFromSearch } from "../lib/map-links";
-import { mapHome, showCampus, showLandmark } from "../lib/map-settings";
+import { mapHome, showCampus } from "../lib/map-settings";
 import { reportTypeLabel } from "../lib/options";
 import styles from "./MapPage.module.css";
 
@@ -146,12 +145,6 @@ export function MapPage() {
                         </Button>
                     ) : null}
                 </div>
-                <CampusNavigation
-                    disabled={!map}
-                    onPlace={(point) => {
-                        if (map) showLandmark(map, point);
-                    }}
-                />
             </section>
             {active ? (
                 <section
