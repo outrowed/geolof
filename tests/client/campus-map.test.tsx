@@ -51,8 +51,8 @@ it("fits the campus by default and jumps to the library before returning to camp
     expect(
         JSON.parse(
             screen.getByTestId("campus-map").getAttribute("data-view") ?? "{}",
-        ).bounds,
-    ).toEqual(campusBounds);
+        ),
+    ).toEqual({ longitude: 106.8285, latitude: -6.3645, zoom: 14.6 });
     fireEvent.change(
         screen.getByRole("combobox", { name: "Tempat di kampus" }),
         { target: { value: "library" } },
