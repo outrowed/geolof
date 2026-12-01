@@ -5,6 +5,7 @@ import styles from "./SiteChrome.module.css";
 export function SiteLayout() {
     const map = useMatch("/");
     const form = useMatch("/new/*");
+    const reports = useMatch("/reports");
 
     return (
         <>
@@ -22,7 +23,7 @@ export function SiteLayout() {
             <main className={map ? undefined : styles.content}>
                 <Outlet />
             </main>
-            {!form ? (
+            {!form && !reports ? (
                 <div
                     className={
                         map

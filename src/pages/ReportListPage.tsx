@@ -179,6 +179,7 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                 <Container>
                     <div className={styles.heroInner}>
                         <div>
+                            <p className={styles.eyebrow}>Direktori kampus</p>
                             <h1>
                                 {lostOnly
                                     ? "Daftar barang hilang"
@@ -189,6 +190,14 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                                     ? "Telusuri barang yang dilaporkan hilang di Fasilkom UI."
                                     : "Telusuri laporan barang hilang dan temuan di Fasilkom UI."}
                             </p>
+                            <div className={styles.heroActions}>
+                                <Button as={Link} to="/new/pin" variant="red">
+                                    Laporkan barang hilang
+                                </Button>
+                                <Button as={Link} to="/" variant="light">
+                                    Lihat peta
+                                </Button>
+                            </div>
                         </div>
 
                         <ul className={styles.stats}>
@@ -235,10 +244,9 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                         </ul>
                     </section>
                 ) : null}
-                <form
+                <search
                     className={`${surface.surface} ${styles.filters}${lostOnly ? ` ${styles.lostFilters}` : ""}`}
-                    autoComplete="off"
-                    onSubmit={(event) => event.preventDefault()}
+                    aria-label="Filter laporan"
                 >
                     <Field
                         name="filter-search"
@@ -316,7 +324,7 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                     >
                         Atur ulang
                     </Button>
-                </form>
+                </search>
 
                 <div className={styles.resultsBar}>
                     <p className={styles.resultCount} aria-live="polite">
@@ -329,7 +337,7 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                 {status === "error" ? (
                     <div className={`${surface.surface} ${styles.empty}`}>
                         <h2>Gagal memuat laporan</h2>
-                        <p>{errorMessage}</p>
+                        <p role="alert">{errorMessage}</p>
                         <Button variant="blue" onClick={retry}>
                             Coba lagi
                         </Button>

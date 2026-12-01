@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ReportSummary } from "../lib/api";
 import { formatDate } from "../lib/dates";
@@ -10,7 +11,8 @@ interface ReportCardProps {
 }
 
 export function ReportCard({ report }: ReportCardProps) {
-    const hasPhoto = Boolean(report.imageUrl);
+    const [imageFailed, setImageFailed] = useState(false);
+    const hasPhoto = Boolean(report.imageUrl) && !imageFailed;
 
     return (
         <Link
@@ -30,6 +32,8 @@ export function ReportCard({ report }: ReportCardProps) {
                         src={report.imageUrl ?? ""}
                         alt={`Foto ${report.itemName}`}
                         loading="lazy"
+                        decoding="async"
+                        onError={() => setImageFailed(true)}
                     />
                     <Badge type={report.reportType} className={styles.badge} />
                 </div>
