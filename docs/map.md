@@ -6,7 +6,7 @@ The map displays linked credits to OpenFreeMap, OpenMapTiles and [OpenStreetMap 
 
 ## Reporting and sharing
 
-The report button opens `/new/pin`. Click or tap the map where the item was last seen, or enter decimal coordinates. Report text and coordinates stay in local storage in this browser. The map and report directory show those saved pins. A shared URL contains coordinates only, so it works on another device without exposing the report text or requiring that device to have the report in storage. OpenStreetMap can show the same point for reference. Geolof does not calculate routes.
+The report button opens `/new/pin`. Click or tap the map where the item was last seen, or enter decimal coordinates. Report text and coordinates stay in local storage in this browser. The map and report directory show those saved pins. A shared URL opens `/map` and contains coordinates only, so it works on another device without exposing the report text or requiring that device to have the report in storage. OpenStreetMap can show the same point for reference. Geolof does not calculate routes.
 
 The existing public form and API remain available for reports without a pin. Geolof does not send pinned reports to the server or synchronize them between devices. Shared reporting requires a later backend change.
 

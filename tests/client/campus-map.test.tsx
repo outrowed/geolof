@@ -47,7 +47,7 @@ function preview(url: string) {
 }
 
 it("fits the campus by default and jumps to the library before returning to campus", () => {
-    preview("/");
+    preview("/map");
     expect(
         JSON.parse(
             screen.getByTestId("campus-map").getAttribute("data-view") ?? "{}",
@@ -70,7 +70,7 @@ it("fits the campus by default and jumps to the library before returning to camp
 });
 
 it("opens a shared point without overriding it with the campus preset", () => {
-    preview("/?lng=110.3&lat=-7.9");
+    preview("/map?lng=110.3&lat=-7.9");
     expect(
         JSON.parse(
             screen.getByTestId("campus-map").getAttribute("data-view") ?? "{}",

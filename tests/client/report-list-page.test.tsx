@@ -5,6 +5,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,6 +75,14 @@ describe("ReportListPage", () => {
             }),
         ).toBeTruthy();
         expect(screen.queryByLabelText("Jenis laporan")).toBeNull();
+        const navbar = within(
+            screen.getByRole("navigation", { name: "Navigasi utama" }),
+        );
+        expect(
+            navbar
+                .getByRole("link", { name: "Laporan" })
+                .getAttribute("aria-current"),
+        ).toBe("page");
         fireEvent.change(screen.getByRole("searchbox"), {
             target: { value: "tas" },
         });

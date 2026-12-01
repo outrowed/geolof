@@ -15,6 +15,9 @@ it("renders the live CSS Modules catalog and exercises its real controls", async
     expect(
         await screen.findByRole("heading", { name: "Geolof Design System" }),
     ).toBeTruthy();
+    expect(
+        screen.getByRole("navigation", { name: "Navigasi utama" }),
+    ).toBeTruthy();
 
     const category = screen.getByRole("combobox", { name: "Kategori" });
     expect(category.getAttribute("aria-invalid")).toBe("true");

@@ -24,26 +24,33 @@ function MapRoute() {
 export function App() {
     return (
         <Routes>
+            <Route
+                path="/"
+                element={
+                    <main>
+                        <HomePage />
+                    </main>
+                }
+            />
+            <Route path="/map" element={<SiteLayout fullBleed />}>
+                <Route index element={<MapRoute />} />
+            </Route>
             <Route element={<SiteLayout />}>
-                <Route path="/" element={<MapRoute />} />
-                <Route path="/about" element={<HomePage />} />
                 <Route path="/reports" element={<ReportListPage lostOnly />} />
                 <Route path="/report/:id" element={<ReportDetailPage />} />
                 <Route path="/new/pin" element={<PinnedReportPage />} />
                 <Route path="/new" element={<ReportFormPage />} />
-            </Route>
-            {DesignSystemPage ? (
-                <Route
-                    path="/design"
-                    element={
-                        <Suspense fallback={null}>
-                            <main>
+                {DesignSystemPage ? (
+                    <Route
+                        path="/design"
+                        element={
+                            <Suspense fallback={null}>
                                 <DesignSystemPage />
-                            </main>
-                        </Suspense>
-                    }
-                />
-            ) : null}
+                            </Suspense>
+                        }
+                    />
+                ) : null}
+            </Route>
         </Routes>
     );
 }

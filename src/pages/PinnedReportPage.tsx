@@ -180,7 +180,7 @@ export function PinnedReportPage() {
                         <Button type="submit" variant="red">
                             Simpan pin di browser
                         </Button>
-                        <Button as={Link} to="/" variant="ghost">
+                        <Button as={Link} to="/map" variant="ghost">
                             Batal
                         </Button>
                     </div>

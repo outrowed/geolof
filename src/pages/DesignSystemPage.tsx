@@ -66,7 +66,7 @@ export function DesignSystemPage() {
 
     return (
         <Container>
-            <Link to="/" className={layout.backLink}>
+            <Link to="/map" className={layout.backLink}>
                 ← Peta
             </Link>
             <header className={styles.header}>

@@ -5,6 +5,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -75,7 +76,7 @@ function renderPath(path: string) {
 }
 
 it("loads Liberty through the MapLibre renderer and displays linked credits", async () => {
-    renderPath("/");
+    renderPath("/map");
     expect(
         (await screen.findByTestId("map-renderer")).getAttribute("data-style"),
     ).toBe("https://tiles.openfreemap.org/styles/liberty");
@@ -85,6 +86,19 @@ it("loads Liberty through the MapLibre renderer and displays linked credits", as
             .getAttribute("href"),
     ).toBe("https://www.openstreetmap.org/copyright");
     expect(screen.getByRole("link", { name: "OpenFreeMap" })).toBeTruthy();
+    const navbar = within(
+        screen.getByRole("navigation", { name: "Navigasi utama" }),
+    );
+    expect(
+        navbar.getByRole("link", { name: "Geolof" }).getAttribute("href"),
+    ).toBe("/");
+    expect(navbar.getByRole("link", { name: "Peta" })).toHaveProperty(
+        "pathname",
+        "/map",
+    );
+    expect(
+        navbar.getByRole("link", { name: "Peta" }).getAttribute("aria-current"),
+    ).toBe("page");
     expect(screen.getByRole("link", { name: /OpenMapTiles/ })).toBeTruthy();
     expect(
         screen
@@ -147,6 +161,9 @@ it("opens a coordinate-only link without a locally stored report", async () => {
 
 it("shows error feedback rather than navigating when storage is blocked", async () => {
     renderPath("/new/pin");
+    expect(
+        screen.getByRole("navigation", { name: "Navigasi utama" }),
+    ).toBeTruthy();
     const write = vi
         .spyOn(Storage.prototype, "setItem")
         .mockImplementation(() => {
@@ -185,7 +202,7 @@ it("ignores corrupt local records and retains valid pins across reloads", async 
         JSON.stringify([{ ...entry, longitude: 200 }, entry]),
     );
     expect(readPinnedReports()).toEqual([entry]);
-    renderPath("/");
+    renderPath("/map");
     await waitFor(() =>
         expect(
             screen.getAllByRole("button", { name: "Pin: Pulpen" }),

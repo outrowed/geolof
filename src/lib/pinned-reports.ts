@@ -47,7 +47,7 @@ export function mapLink(point: MapPoint) {
         lng: point.longitude.toFixed(6),
         lat: point.latitude.toFixed(6),
     });
-    return `/?${params}`;
+    return `/map?${params}`;
 }
 
 export function osmLink(point: MapPoint) {

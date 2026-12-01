@@ -20,7 +20,6 @@
     white-space: nowrap;
 }
 
-.brand,
 .tab {
     display: grid;
     place-items: center;
@@ -33,7 +32,6 @@
     text-decoration: none;
 }
 
-.brand:hover,
 .tab:hover {
     background: var(--color-surface-selected);
 }
@@ -44,7 +42,8 @@
 }
 
 .content {
-    padding-block: var(--site-nav-clearance) var(--site-action-clearance);
+    padding-block: calc(var(--site-nav-clearance) + env(safe-area-inset-top))
+        var(--site-action-clearance);
 }
 
 .action {

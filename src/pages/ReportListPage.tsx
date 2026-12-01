@@ -194,7 +194,7 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                                 <Button as={Link} to="/new/pin" variant="red">
                                     Laporkan barang hilang
                                 </Button>
-                                <Button as={Link} to="/" variant="light">
+                                <Button as={Link} to="/map" variant="light">
                                     Lihat peta
                                 </Button>
                             </div>
