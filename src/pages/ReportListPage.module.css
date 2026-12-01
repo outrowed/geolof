@@ -142,3 +142,13 @@
     padding-bottom: var(--space-12);
     color: var(--color-text-muted);
 }
+
+.localReports {
+    margin-block: var(--space-4);
+    padding: var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.localReports + .filters {
+    margin-top: 0;
+}

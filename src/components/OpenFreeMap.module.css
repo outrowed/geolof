@@ -1,0 +1,40 @@
+.map {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+    min-height: 0;
+    background: var(--color-surface-selected);
+}
+
+.map :global(.maplibregl-ctrl-bottom-right) {
+    bottom: var(--map-control-offset, var(--space-8));
+}
+
+.attribution {
+    position: absolute;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 0 var(--space-2);
+    max-width: 100%;
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-xs);
+}
+
+.status {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: max-content;
+    max-width: calc(100% - var(--space-8));
+    box-shadow: var(--shadow-card);
+}
+
+.status button {
+    margin-inline-start: var(--space-2);
+}

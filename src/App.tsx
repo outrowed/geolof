@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { SiteLayout } from "./components/SiteChrome";
 import { HomePage } from "./pages/HomePage";
 import { MapPage } from "./pages/MapPage";
+import { PinnedReportPage } from "./pages/PinnedReportPage";
 import { ReportDetailPage } from "./pages/ReportDetailPage";
 import { ReportFormPage } from "./pages/ReportFormPage";
 import { ReportListPage } from "./pages/ReportListPage";
@@ -15,14 +16,20 @@ const DesignSystemPage = __GEOLOF_DESIGN_SYSTEM__
       )
     : null;
 
+function MapRoute() {
+    const { search } = useLocation();
+    return <MapPage key={search} />;
+}
+
 export function App() {
     return (
         <Routes>
             <Route element={<SiteLayout />}>
-                <Route path="/" element={<MapPage />} />
+                <Route path="/" element={<MapRoute />} />
                 <Route path="/about" element={<HomePage />} />
                 <Route path="/reports" element={<ReportListPage lostOnly />} />
                 <Route path="/report/:id" element={<ReportDetailPage />} />
+                <Route path="/new/pin" element={<PinnedReportPage />} />
                 <Route path="/new" element={<ReportFormPage />} />
             </Route>
             {DesignSystemPage ? (

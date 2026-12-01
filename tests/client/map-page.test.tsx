@@ -1,128 +1,194 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
+import {
+    mapLink,
+    readPinnedReports,
+    savePinnedReport,
+} from "../../src/lib/pinned-reports";
 
-function preview() {
-    render(
-        <MemoryRouter>
+vi.mock("react-map-gl/maplibre", () => ({
+    Map: ({
+        children,
+        mapStyle,
+        onClick,
+    }: {
+        children: ReactNode;
+        mapStyle: string;
+        onClick?: (event: object) => void;
+    }) => (
+        <div data-testid="map-renderer" data-style={mapStyle}>
+            {onClick ? (
+                <button
+                    type="button"
+                    onClick={() =>
+                        onClick({
+                            lngLat: {
+                                wrap: () => ({ lng: 106.8287 }),
+                                lat: -6.3645,
+                            },
+                        })
+                    }
+                >
+                    Pilih titik uji
+                </button>
+            ) : null}
+            {children}
+        </div>
+    ),
+    Marker: ({
+        children,
+        longitude,
+        latitude,
+    }: {
+        children?: ReactNode;
+        longitude: number;
+        latitude: number;
+    }) => (
+        <div data-testid="map-marker" data-lng={longitude} data-lat={latitude}>
+            {children}
+        </div>
+    ),
+    NavigationControl: () => null,
+}));
+
+afterEach(() => {
+    cleanup();
+    localStorage.clear();
+});
+
+function renderPath(path: string) {
+    return render(
+        <MemoryRouter initialEntries={[path]}>
             <App />
         </MemoryRouter>,
     );
-    const canvas = screen.getByRole("region", { name: "Peta interaktif" });
-    Object.defineProperties(canvas, {
-        clientWidth: { value: 390 },
-        clientHeight: { value: 844 },
-    });
-    const plane = screen.getByRole("img", {
-        name: /Ilustrasi skematis peta kampus/,
-    }).parentElement;
-    if (!plane) throw new Error("Map image plane was not rendered");
-    const zoomIn = screen.getByRole("button", { name: "Perbesar peta" });
-    const reset = screen.getByRole("button", { name: "Reset peta" });
-    fireEvent.click(reset);
-    return { canvas, plane, zoomIn, reset };
 }
 
-afterEach(cleanup);
-
-it("shows the campus map, category filters, and report navigation", () => {
-    preview();
+it("loads Liberty through the MapLibre renderer and displays linked credits", async () => {
+    renderPath("/");
+    expect(
+        (await screen.findByTestId("map-renderer")).getAttribute("data-style"),
+    ).toBe("https://tiles.openfreemap.org/styles/liberty");
     expect(
         screen
-            .getByRole("img", { name: /Ilustrasi skematis peta kampus/ })
-            .getAttribute("src"),
-    ).toBe("/campus-placeholder.svg");
-    expect(
-        screen.getByRole("link", { name: "Peta" }).getAttribute("aria-current"),
-    ).toBe("page");
-    expect(
-        screen.getByRole("link", { name: "Laporan" }).getAttribute("href"),
-    ).toBe("/reports");
-    const pin = screen.getByRole("button", { name: /Charger laptop ASUS/ });
-    fireEvent.click(pin);
-    expect(
-        screen.getByRole("heading", { name: "Charger laptop ASUS" }),
-    ).toBeTruthy();
-    expect(
-        screen
-            .getByRole("link", { name: "Lihat laporan" })
+            .getByRole("link", { name: /OpenStreetMap contributors/ })
             .getAttribute("href"),
-    ).toBe("/report/10000000-0000-4000-8000-000000000001");
-    fireEvent.click(screen.getByRole("button", { name: "Tutup detail" }));
-    expect(document.activeElement).toBe(pin);
-    fireEvent.click(screen.getByRole("button", { name: "Ditemukan" }));
+    ).toBe("https://www.openstreetmap.org/copyright");
+    expect(screen.getByRole("link", { name: "OpenFreeMap" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /OpenMapTiles/ })).toBeTruthy();
     expect(
-        screen.queryByRole("button", { name: /Charger laptop ASUS/ }),
-    ).toBeNull();
+        screen
+            .getByRole("link", { name: /Laporkan barang hilang/ })
+            .getAttribute("href"),
+    ).toBe("/new/pin");
+});
+
+it("saves a picked point in the browser and reopens it directly on the map", async () => {
+    renderPath("/new/pin");
+    const submit = screen.getByRole("button", {
+        name: "Simpan pin di browser",
+    });
+    fireEvent.click(submit);
+    expect(screen.getByText("Isi nama barang.")).toBeTruthy();
+    expect(readPinnedReports()).toEqual([]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Nama barang" }), {
+        target: { value: "Dompet ungu" },
+    });
+    fireEvent.click(
+        await screen.findByRole("button", { name: "Pilih titik uji" }),
+    );
     expect(
-        screen.getByRole("button", { name: /Kunci motor Honda/ }),
+        screen.getByRole<HTMLInputElement>("textbox", { name: "Lintang" })
+            .value,
+    ).toBe("-6.364500");
+    fireEvent.click(submit);
+    expect(
+        await screen.findByRole("heading", { name: "Dompet ungu" }),
     ).toBeTruthy();
-});
-
-it("pans after zooming and returns to its initial view on reset", () => {
-    const { canvas, plane, zoomIn, reset } = preview();
-    const initial = plane.style.transform;
-    fireEvent.click(zoomIn);
-    const zoomed = plane.style.transform;
-    expect(zoomed).not.toBe(initial);
-    fireEvent.keyDown(zoomIn, { key: "ArrowRight" });
-    const afterKey = plane.style.transform;
-    expect(afterKey).not.toBe(zoomed);
-    fireEvent.pointerDown(canvas, {
-        pointerId: 1,
-        button: 0,
-        clientX: 190,
-        clientY: 400,
-    });
-    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 230, clientY: 420 });
-    fireEvent.pointerUp(canvas, { pointerId: 1 });
-    expect(plane.style.transform).not.toBe(afterKey);
-    fireEvent.click(reset);
-    expect(plane.style.transform).toBe(initial);
-});
-
-it("zooms with the wheel and a two-finger pinch, then continues with one finger", () => {
-    const { canvas, plane, reset } = preview();
-    const initial = plane.style.transform;
+    expect(readPinnedReports()).toMatchObject([
+        { title: "Dompet ungu", longitude: 106.8287, latitude: -6.3645 },
+    ]);
     expect(
-        fireEvent.wheel(canvas, { deltaY: -100, clientX: 195, clientY: 420 }),
-    ).toBe(false);
-    expect(plane.style.transform).not.toBe(initial);
-    fireEvent.click(reset);
-    fireEvent.pointerDown(canvas, {
-        pointerId: 1,
-        button: 0,
-        pointerType: "touch",
-        clientX: 145,
-        clientY: 400,
+        await screen.findByRole("button", { name: "Pin: Dompet ungu" }),
+    ).toBeTruthy();
+    expect(
+        screen
+            .getByRole("link", { name: "Buka di OpenStreetMap" })
+            .getAttribute("href"),
+    ).toContain("?mlat=-6.364500&mlon=106.828700");
+    expect(
+        screen.getByLabelText<HTMLInputElement>(
+            "Tautan lokasi (bukan isi laporan)",
+        ).value,
+    ).not.toMatch(/report=|Dompet/);
+});
+
+it("opens a coordinate-only link without a locally stored report", async () => {
+    renderPath(
+        `${mapLink({ longitude: 106.831, latitude: -6.36 })}&report=unknown`,
+    );
+    expect(
+        await screen.findByRole("heading", { name: "Lokasi dari tautan" }),
+    ).toBeTruthy();
+    expect(
+        (await screen.findByTestId("map-marker")).getAttribute("data-lat"),
+    ).toBe("-6.36");
+});
+
+it("shows error feedback rather than navigating when storage is blocked", async () => {
+    renderPath("/new/pin");
+    const write = vi
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(() => {
+            throw new DOMException("Blocked", "SecurityError");
+        });
+    try {
+        fireEvent.change(screen.getByRole("textbox", { name: "Nama barang" }), {
+            target: { value: "Pulpen" },
+        });
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Pilih titik uji" }),
+        );
+        fireEvent.click(
+            screen.getByRole("button", { name: "Simpan pin di browser" }),
+        );
+        expect(await screen.findByRole("alert")).toHaveProperty(
+            "textContent",
+            "Tidak dapat menyimpan laporan. Periksa izin penyimpanan browser.",
+        );
+    } finally {
+        write.mockRestore();
+    }
+});
+
+it("ignores corrupt local records and retains valid pins across reloads", async () => {
+    localStorage.setItem("geolof.pinned-reports.v1", "{");
+    expect(readPinnedReports()).toEqual([]);
+    const entry = savePinnedReport({
+        title: "Pulpen",
+        description: "",
+        longitude: 106.831,
+        latitude: -6.36,
     });
-    fireEvent.pointerDown(canvas, {
-        pointerId: 2,
-        button: 0,
-        pointerType: "touch",
-        clientX: 245,
-        clientY: 400,
-    });
-    fireEvent.pointerMove(canvas, {
-        pointerId: 2,
-        pointerType: "touch",
-        clientX: 300,
-        clientY: 445,
-    });
-    const pinched = plane.style.transform;
-    expect(pinched).not.toBe(initial);
-    fireEvent.pointerUp(canvas, { pointerId: 2 });
-    fireEvent.pointerMove(canvas, {
-        pointerId: 1,
-        pointerType: "touch",
-        clientX: 135,
-        clientY: 420,
-    });
-    expect(plane.style.transform).not.toBe(pinched);
-    fireEvent.pointerCancel(canvas, { pointerId: 1 });
-    const cancelled = plane.style.transform;
-    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 10, clientY: 10 });
-    expect(plane.style.transform).toBe(cancelled);
+    localStorage.setItem(
+        "geolof.pinned-reports.v1",
+        JSON.stringify([{ ...entry, longitude: 200 }, entry]),
+    );
+    expect(readPinnedReports()).toEqual([entry]);
+    renderPath("/");
+    await waitFor(() =>
+        expect(
+            screen.getAllByRole("button", { name: "Pin: Pulpen" }),
+        ).toHaveLength(1),
+    );
 });

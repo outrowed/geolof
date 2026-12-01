@@ -84,11 +84,12 @@ Frontend adalah aplikasi React yang memanggil API sungguhan; tidak ada lagi peny
 
 | Halaman | Route | Sumber data |
 | --- | --- | --- |
-| Peta | `/` | Gambar sementara dan penanda contoh; belum memakai GPS |
+| Peta | `/` | OpenStreetMap melalui OpenFreeMap; laporan berpin tersimpan di browser |
 | Tentang | `/about` | Statis |
 | Daftar barang hilang | `/reports` | `GET /reports?type=LOST` dengan pencarian, filter kategori/lokasi, dan pagination |
 | Detail laporan | `/report/:id` | `GET /reports/:id` |
-| Buat laporan | `/new` | `POST /reports` |
+| Pasang pin barang hilang | `/new/pin` | Penyimpanan lokal browser; tidak mengirim ke API |
+| Buat laporan publik tanpa pin | `/new` | `POST /reports` |
 | Design system | `/design` | Katalog komponen; hanya di server dev |
 
 Kategori dan lokasi diambil dari `GET /categories` dan `GET /locations`, jadi menambah data di database langsung muncul di formulir.

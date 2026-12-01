@@ -4,7 +4,7 @@ import styles from "./SiteChrome.module.css";
 
 export function SiteLayout() {
     const map = useMatch("/");
-    const form = useMatch("/new");
+    const form = useMatch("/new/*");
 
     return (
         <>
@@ -23,10 +23,16 @@ export function SiteLayout() {
                 <Outlet />
             </main>
             {!form ? (
-                <div className={styles.action}>
+                <div
+                    className={
+                        map
+                            ? `${styles.action} ${styles.mapAction}`
+                            : styles.action
+                    }
+                >
                     <Button
                         as={Link}
-                        to="/new?type=LOST"
+                        to="/new/pin"
                         variant="red"
                         className={styles.report}
                     >

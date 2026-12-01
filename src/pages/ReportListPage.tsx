@@ -25,6 +25,7 @@ import {
     toCategoryOptions,
     toLocationOptions,
 } from "../lib/options";
+import { mapLink, readPinnedReports } from "../lib/pinned-reports";
 import styles from "./ReportListPage.module.css";
 
 interface Filters {
@@ -44,6 +45,7 @@ const initialFilters: Filters = {
 const PAGE_SIZE = 12;
 
 export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
+    const [pinnedReports] = useState(readPinnedReports);
     const [reports, setReports] = useState<ReportSummary[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [page, setPage] = useState(1);
@@ -212,6 +214,27 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
             </section>
 
             <Container>
+                {pinnedReports.length > 0 ? (
+                    <section
+                        className={`${surface.surface} ${styles.localReports}`}
+                        aria-labelledby="local-report-heading"
+                    >
+                        <h2 id="local-report-heading">
+                            Laporan berpin di browser ini
+                        </h2>
+                        <ul>
+                            {pinnedReports.map((report) => (
+                                <li key={report.id}>
+                                    <Link
+                                        to={`${mapLink(report)}&report=${encodeURIComponent(report.id)}`}
+                                    >
+                                        {report.title}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ) : null}
                 <form
                     className={`${surface.surface} ${styles.filters}${lostOnly ? ` ${styles.lostFilters}` : ""}`}
                     autoComplete="off"
