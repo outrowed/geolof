@@ -3,17 +3,27 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../core/app";
 import { prisma } from "../../core/db";
+import {
+    createTestSession,
+    testOrigin,
+    withTestSession,
+} from "./session-fixture";
 
 let server: Server;
 let baseUrl: string;
+let session: Awaited<ReturnType<typeof createTestSession>> | undefined;
 
 function listen(): Promise<string> {
     return new Promise((resolve) => {
-        server = createApp().listen(0, "127.0.0.1", () => {
-            const { port } = server.address() as AddressInfo;
+        server = createApp({ publicOrigin: testOrigin }).listen(
+            0,
+            "127.0.0.1",
+            () => {
+                const { port } = server.address() as AddressInfo;
 
-            resolve(`http://127.0.0.1:${port}/api/v1`);
-        });
+                resolve(`http://127.0.0.1:${port}/api/v1`);
+            },
+        );
     });
 }
 
@@ -70,7 +80,10 @@ async function request<T>(
     path: string,
     options?: RequestInit,
 ): Promise<{ status: number; body: T }> {
-    const response = await fetch(`${baseUrl}${path}`, options);
+    const response = await fetch(
+        `${baseUrl}${path}`,
+        session ? withTestSession(options, session) : options,
+    );
 
     return { status: response.status, body: (await response.json()) as T };
 }
@@ -81,6 +94,7 @@ const createdReportIds: string[] = [];
 
 beforeAll(async () => {
     baseUrl = await listen();
+    session = await createTestSession();
 });
 
 afterAll(async () => {
@@ -93,6 +107,7 @@ afterAll(async () => {
     await new Promise<void>((resolve) => {
         server.close(() => resolve());
     });
+    await session?.cleanup();
     await prisma.$disconnect();
 });
 

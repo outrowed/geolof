@@ -237,3 +237,25 @@ export async function createReport(
 
     return payload.data;
 }
+
+export interface Account {
+    id: string;
+    displayName: string | null;
+}
+
+export function ssoLoginHref(next: "account" | "report" | "found" = "account") {
+    return `${API_BASE_URL}/auth/login?${new URLSearchParams({ next })}`;
+}
+
+export async function fetchAccount(
+    signal?: AbortSignal,
+): Promise<Account | null> {
+    const payload = await request<{ data: Account | null }>("/auth/me", {
+        signal,
+    });
+    return payload.data;
+}
+
+export function ssoLogoutHref() {
+    return `${API_BASE_URL}/auth/logout`;
+}

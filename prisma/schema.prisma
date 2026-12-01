@@ -49,6 +49,7 @@ model Location {
 
 model Report {
     id             String      @id @default(uuid()) @db.Uuid
+    ownerId        String?     @map("owner_id") @db.Uuid
     reportType     ReportType  @map("report_type")
     itemName       String      @map("item_name") @db.VarChar(100)
     categoryId     String      @map("category_id") @db.Uuid
@@ -64,6 +65,9 @@ model Report {
     category       Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
     location       Location    @relation(fields: [locationId], references: [id], onDelete: Restrict)
     contact        ReportContact?
+    owner          User?       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+    @@index([ownerId], map: "reports_owner_id_idx")
 
     @@index([createdAt(sort: Desc)], map: "reports_created_at_idx")
     @@index([reportType, createdAt(sort: Desc)], map: "reports_type_created_at_idx")
@@ -82,4 +86,38 @@ model ReportContact {
     report    Report        @relation(fields: [reportId], references: [id], onDelete: Cascade)
 
     @@map("report_contacts")
+}
+
+model User {
+    id          String             @id @default(uuid()) @db.Uuid
+    displayName String?            @map("display_name") @db.VarChar(160)
+    disabledAt  DateTime?          @map("disabled_at") @db.Timestamptz(6)
+    createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+    identities  ExternalIdentity[]
+    sessions    Session[]
+    reports     Report[]
+
+    @@map("users")
+}
+
+model ExternalIdentity {
+    provider String @db.VarChar(32)
+    subject  String @db.VarChar(255)
+    userId   String @map("user_id") @db.Uuid
+    user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@id([provider, subject])
+    @@index([userId])
+    @@map("external_identities")
+}
+
+model Session {
+    tokenHash String   @id @map("token_hash") @db.Char(64)
+    userId    String   @map("user_id") @db.Uuid
+    expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@index([userId])
+    @@index([expiresAt])
+    @@map("sessions")
 }

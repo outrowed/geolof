@@ -15,10 +15,12 @@ import {
     createReport,
     fetchCategories,
     fetchLocations,
+    ssoLoginHref,
 } from "../lib/api";
 import { toE164 } from "../lib/contact";
 import { todayIso } from "../lib/dates";
 import { CONTACT_METHODS, contactOf } from "../lib/options";
+import { useAccount } from "../lib/use-account";
 import type { ReportFormErrors, ReportFormValues } from "../lib/validation";
 import {
     DESCRIPTION_LIMIT,
@@ -27,6 +29,7 @@ import {
     TITLE_LIMIT,
     validateReportForm,
 } from "../lib/validation";
+import gate from "./AccountPage.module.css";
 import styles from "./ReportFormPage.module.css";
 
 const emptyForm: ReportFormValues = {
@@ -43,6 +46,56 @@ const emptyForm: ReportFormValues = {
 };
 
 export function ReportFormPage() {
+    const { state, reload } = useAccount();
+    const [params] = useSearchParams();
+    if (state.status === "ready" && state.account) return <ReportForm />;
+
+    return (
+        <Container narrow>
+            <section
+                className={`${surface.surface} ${gate.account}`}
+                aria-labelledby="report-auth-title"
+            >
+                <h1 id="report-auth-title">Buat laporan publik</h1>
+                {state.status === "loading" ? (
+                    <Notice role="status">Memeriksa sesi…</Notice>
+                ) : null}
+                {state.status === "error" ? (
+                    <Notice role="alert" tone="danger">
+                        Sesi tidak dapat diperiksa.
+                    </Notice>
+                ) : null}
+                {state.status === "ready" ? (
+                    <p>
+                        Masuk dengan akun SSO UI untuk memublikasikan laporan.
+                    </p>
+                ) : null}
+                <div className={gate.actions}>
+                    {state.status === "ready" ? (
+                        <Button
+                            as="a"
+                            href={ssoLoginHref(
+                                params.get("type") === "FOUND"
+                                    ? "found"
+                                    : "report",
+                            )}
+                        >
+                            Masuk dengan SSO UI
+                        </Button>
+                    ) : null}
+                    {state.status === "error" ? (
+                        <Button onClick={reload}>Coba lagi</Button>
+                    ) : null}
+                    <Button as={Link} to="/reports" variant="ghost">
+                        Lihat laporan
+                    </Button>
+                </div>
+            </section>
+        </Container>
+    );
+}
+
+function ReportForm() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const presetType = searchParams.get("type");

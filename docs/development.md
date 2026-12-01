@@ -89,7 +89,8 @@ Frontend adalah aplikasi React yang memanggil API sungguhan; tidak ada lagi peny
 | Daftar barang hilang | `/reports` | `GET /reports?type=LOST` dengan pencarian, filter kategori/lokasi, dan pagination |
 | Detail laporan | `/report/:id` | `GET /reports/:id` |
 | Pasang pin barang hilang | `/new/pin` | Penyimpanan lokal browser; tidak mengirim ke API |
-| Buat laporan publik tanpa pin | `/new` | `POST /reports` |
+| Masuk / akun | `/account` | SSO UI CAS; sesi disimpan di API |
+| Buat laporan publik tanpa pin | `/new` | `POST /reports`; memerlukan sesi SSO |
 | Design system | `/design` | Katalog komponen; hanya di server dev |
 
 Kategori dan lokasi diambil dari `GET /categories` dan `GET /locations`, jadi menambah data di database langsung muncul di formulir.
@@ -97,6 +98,17 @@ Kategori dan lokasi diambil dari `GET /categories` dan `GET /locations`, jadi me
 `src/lib/api.ts` adalah satu-satunya lapisan yang menyentuh jaringan. Base URL relatif (`/api/v1`), sehingga browser, Vite, dan preview semuanya bekerja tanpa konfigurasi CORS.
 
 Styling memakai CSS Modules (`*.module.css`); `src/styles/tokens.css` mendefinisikan token semantik, dan `src/styles/global.css` memuat reset serta gaya dasar. Lihat [panduan design system](design-system.md).
+
+## Autentikasi
+
+Laporan publik memakai SSO UI (CAS) sebagai satu-satunya identitas. Peta dan direktori tetap publik; buat laporan publik di `/new` setelah masuk. Semua akun SSO UI diterima, bukan hanya Fasilkom. Konfigurasi `AUTH_PUBLIC_ORIGIN` dan `CAS_BASE` dijelaskan di [panduan autentikasi](authentication.md).
+
+Terapkan migration akun dan session sebelum menjalankan API:
+
+```bash
+pnpm db:deploy
+pnpm db:seed
+```
 
 ## Perintah berguna
 

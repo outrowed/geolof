@@ -8,10 +8,11 @@
  * would be parsed as JavaScript and render a blank page. */
 
 import { createReadStream, existsSync, statSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { proxyApi } from "./api-proxy.js";
 
 /* The server runs from two layouts: `preview/server.ts` in development, and
  * `dist/preview/server.js` after a build. Both need the same project root so the
@@ -21,7 +22,7 @@ const projectRoot = moduleDir.endsWith(path.join("dist", "preview"))
     ? path.resolve(moduleDir, "..", "..")
     : path.resolve(moduleDir, "..");
 const clientRoot = path.join(projectRoot, "dist", "client");
-const apiTarget = process.env.API_TARGET ?? "http://127.0.0.1:3100";
+const apiTarget = new URL(process.env.API_TARGET ?? "http://127.0.0.1:3100");
 const port = Number(process.env.PREVIEW_PORT ?? 8080);
 
 const MIME_TYPES: Record<string, string> = {
@@ -46,53 +47,11 @@ function sendFile(filePath: string, response: ServerResponse): void {
     createReadStream(filePath).pipe(response);
 }
 
-async function proxy(
-    request: IncomingMessage,
-    response: ServerResponse,
-): Promise<void> {
-    const target = new URL(request.url ?? "/", apiTarget);
-    const chunks: Buffer[] = [];
-
-    for await (const chunk of request) {
-        chunks.push(chunk as Buffer);
-    }
-
-    const upstream = await fetch(target, {
-        method: request.method,
-        headers: {
-            "content-type":
-                request.headers["content-type"] ?? "application/json",
-        },
-        body:
-            request.method === "GET" || request.method === "HEAD"
-                ? undefined
-                : Buffer.concat(chunks),
-    });
-
-    const body = Buffer.from(await upstream.arrayBuffer());
-
-    response.writeHead(upstream.status, {
-        "Content-Type":
-            upstream.headers.get("content-type") ?? "application/json",
-    });
-    response.end(body);
-}
-
 const server = createServer((request, response) => {
     const url = request.url ?? "/";
 
     if (url.startsWith("/api/v1")) {
-        proxy(request, response).catch(() => {
-            response.writeHead(502, { "Content-Type": "application/json" });
-            response.end(
-                JSON.stringify({
-                    error: {
-                        code: "UPSTREAM_UNAVAILABLE",
-                        message: "The API is not reachable.",
-                    },
-                }),
-            );
-        });
+        proxyApi(request, response, apiTarget);
 
         return;
     }

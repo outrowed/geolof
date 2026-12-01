@@ -1,19 +1,25 @@
 import cors from "cors";
 import type { Express } from "express";
 import express from "express";
+import type { AuthOptions } from "./auth.js";
 import { config } from "./config.js";
 import { fileTooLarge, internalError, notFound } from "./http.js";
-import { apiRouter } from "./routes.js";
+import { createApiRouter } from "./routes.js";
 import { isFileTooLarge } from "./uploads.js";
 
-export function createApp(): Express {
+export function createApp(
+    authOptions: AuthOptions = {
+        publicOrigin: config.authPublicOrigin,
+        casBase: config.casBase,
+    },
+): Express {
     const app = express();
 
     app.disable("x-powered-by");
     app.use(cors({ origin: config.frontendOrigins }));
     app.use(express.json({ limit: "1mb" }));
 
-    app.use("/api/v1", apiRouter);
+    app.use("/api/v1", createApiRouter(authOptions));
 
     app.use((_request, response) => {
         response

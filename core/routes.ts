@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { Router } from "express";
 import type { ZodType } from "zod";
+import { type AuthOptions, createAuth } from "./auth.js";
 import { getPhotoUploader } from "./cloudinary.js";
 import {
     imageUploadFailed,
@@ -26,7 +27,7 @@ import {
     reportIdSchema,
 } from "./validation.js";
 
-export const apiRouter = Router();
+const publicRoutes = Router();
 
 /* Validate input against a schema, answering 400 when it fails.
  * Returns the parsed value, or null when a response was already sent. */
@@ -46,11 +47,11 @@ function parseOrRespond<T>(
     return result.data;
 }
 
-apiRouter.get("/health", (_request: Request, response: Response) => {
+publicRoutes.get("/health", (_request: Request, response: Response) => {
     response.status(200).json({ data: { status: "ok" } });
 });
 
-apiRouter.get("/categories", (_request: Request, response: Response) => {
+publicRoutes.get("/categories", (_request: Request, response: Response) => {
     findCategories()
         .then((categories) => response.status(200).json({ data: categories }))
         .catch((error: unknown) => {
@@ -59,7 +60,7 @@ apiRouter.get("/categories", (_request: Request, response: Response) => {
         });
 });
 
-apiRouter.get("/locations", (_request: Request, response: Response) => {
+publicRoutes.get("/locations", (_request: Request, response: Response) => {
     findLocations()
         .then((locations) => response.status(200).json({ data: locations }))
         .catch((error: unknown) => {
@@ -68,7 +69,7 @@ apiRouter.get("/locations", (_request: Request, response: Response) => {
         });
 });
 
-apiRouter.get("/reports", (request: Request, response: Response) => {
+publicRoutes.get("/reports", (request: Request, response: Response) => {
     const query = parseOrRespond(
         listReportsQuerySchema,
         request.query,
@@ -87,7 +88,7 @@ apiRouter.get("/reports", (request: Request, response: Response) => {
         });
 });
 
-apiRouter.get("/reports/:id", (request: Request, response: Response) => {
+publicRoutes.get("/reports/:id", (request: Request, response: Response) => {
     const params = parseOrRespond(reportIdSchema, request.params, response);
 
     if (!params) {
@@ -137,119 +138,133 @@ function readReportBody(request: Request): unknown {
     return raw;
 }
 
-apiRouter.post(
-    "/reports",
-    uploadPhoto.single("photo"),
-    (request: Request, response: Response) => {
-        const body = parseOrRespond(
-            createReportSchema,
-            readReportBody(request),
-            response,
+export function createApiRouter(options: AuthOptions) {
+    const auth = createAuth(options);
+    return Router()
+        .use("/auth", auth.authRouter)
+        .use(publicRoutes)
+        .post(
+            "/reports",
+            auth.requireAccount,
+            auth.requireOrigin,
+            uploadPhoto.single("photo"),
+            publishReport,
         );
+}
 
-        if (!body) {
-            return;
-        }
+function publishReport(
+    request: Request,
+    response: Response<unknown, { ownerId: string }>,
+) {
+    const { ownerId } = response.locals;
+    const body = parseOrRespond(
+        createReportSchema,
+        readReportBody(request),
+        response,
+    );
 
-        // Checked after parsing so a rejected type is distinguishable from no photo.
-        const photoIssue = photoError(request.file);
+    if (!body) {
+        return;
+    }
 
-        if (photoIssue) {
-            response.status(photoIssue.status).json(photoIssue.body);
+    // Checked after parsing so a rejected type is distinguishable from no photo.
+    const photoIssue = photoError(request.file);
 
-            return;
-        }
+    if (photoIssue) {
+        response.status(photoIssue.status).json(photoIssue.body);
 
-        Promise.all([
-            findCategoryById(body.categoryId),
-            findLocationById(body.locationId),
-        ])
-            .then(async ([category, location]) => {
-                if (!category) {
-                    response
-                        .status(404)
-                        .json(
-                            notFound(
-                                "CATEGORY_NOT_FOUND",
-                                "The selected category does not exist.",
-                            ),
-                        );
+        return;
+    }
+
+    Promise.all([
+        findCategoryById(body.categoryId),
+        findLocationById(body.locationId),
+    ])
+        .then(async ([category, location]) => {
+            if (!category) {
+                response
+                    .status(404)
+                    .json(
+                        notFound(
+                            "CATEGORY_NOT_FOUND",
+                            "The selected category does not exist.",
+                        ),
+                    );
+
+                return null;
+            }
+
+            if (!location) {
+                response
+                    .status(404)
+                    .json(
+                        notFound(
+                            "LOCATION_NOT_FOUND",
+                            "The selected location does not exist.",
+                        ),
+                    );
+
+                return null;
+            }
+
+            const issues: FieldIssue[] = [];
+
+            if (category.slug === "other" && !body.categoryOther) {
+                issues.push({
+                    field: "categoryOther",
+                    message:
+                        "Must be provided when the selected category is other.",
+                });
+            }
+
+            if (category.slug !== "other" && body.categoryOther) {
+                issues.push({
+                    field: "categoryOther",
+                    message:
+                        "Must be null unless the selected category is other.",
+                });
+            }
+
+            if (location.slug === "other" && !body.locationDetail) {
+                issues.push({
+                    field: "locationDetail",
+                    message:
+                        "Must be provided when the selected location is other.",
+                });
+            }
+
+            if (issues.length > 0) {
+                response.status(400).json(validationError(issues));
+
+                return null;
+            }
+
+            /* Store the photo before the row so a failed upload cannot leave
+             * a report that references an image nobody can load. */
+            if (request.file) {
+                try {
+                    const image = await getPhotoUploader().upload(
+                        request.file.buffer,
+                    );
+
+                    return await createReport(body, ownerId, image);
+                } catch (error: unknown) {
+                    console.error("Failed to upload report photo", error);
+                    response.status(502).json(imageUploadFailed());
 
                     return null;
                 }
+            }
 
-                if (!location) {
-                    response
-                        .status(404)
-                        .json(
-                            notFound(
-                                "LOCATION_NOT_FOUND",
-                                "The selected location does not exist.",
-                            ),
-                        );
-
-                    return null;
-                }
-
-                const issues: FieldIssue[] = [];
-
-                if (category.slug === "other" && !body.categoryOther) {
-                    issues.push({
-                        field: "categoryOther",
-                        message:
-                            "Must be provided when the selected category is other.",
-                    });
-                }
-
-                if (category.slug !== "other" && body.categoryOther) {
-                    issues.push({
-                        field: "categoryOther",
-                        message:
-                            "Must be null unless the selected category is other.",
-                    });
-                }
-
-                if (location.slug === "other" && !body.locationDetail) {
-                    issues.push({
-                        field: "locationDetail",
-                        message:
-                            "Must be provided when the selected location is other.",
-                    });
-                }
-
-                if (issues.length > 0) {
-                    response.status(400).json(validationError(issues));
-
-                    return null;
-                }
-
-                /* Store the photo before the row so a failed upload cannot leave
-                 * a report that references an image nobody can load. */
-                if (request.file) {
-                    try {
-                        const image = await getPhotoUploader().upload(
-                            request.file.buffer,
-                        );
-
-                        return await createReport(body, image);
-                    } catch (error: unknown) {
-                        console.error("Failed to upload report photo", error);
-                        response.status(502).json(imageUploadFailed());
-
-                        return null;
-                    }
-                }
-
-                return createReport(body);
-            })
-            .then((report) => {
-                if (report) {
-                    response.status(201).json({ data: report });
-                }
-            })
-            .catch((error: unknown) => {
-                console.error("Failed to create report", error);
-                response.status(500).json(internalError());
-            });
-    },
-);
+            return createReport(body, ownerId);
+        })
+        .then((report) => {
+            if (report) {
+                response.status(201).json({ data: report });
+            }
+        })
+        .catch((error: unknown) => {
+            console.error("Failed to create report", error);
+            response.status(500).json(internalError());
+        });
+}

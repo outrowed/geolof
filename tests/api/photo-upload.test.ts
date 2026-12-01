@@ -7,6 +7,11 @@ import {
     setPhotoUploader,
 } from "../../core/cloudinary";
 import { prisma } from "../../core/db";
+import {
+    createTestSession,
+    testOrigin,
+    withTestSession,
+} from "./session-fixture";
 
 /* The uploaded photo must never reach Cloudinary during a test run, so every
  * case here drives the swappable uploader instead. */
@@ -32,6 +37,7 @@ interface TestReportDetail {
 
 let server: Server;
 let baseUrl: string;
+let session: Awaited<ReturnType<typeof createTestSession>> | undefined;
 const createdReportIds: string[] = [];
 
 interface TestReferenceBody {
@@ -42,7 +48,10 @@ async function request<T>(
     path: string,
     options?: RequestInit,
 ): Promise<{ status: number; body: T }> {
-    const response = await fetch(`${baseUrl}${path}`, options);
+    const response = await fetch(
+        `${baseUrl}${path}`,
+        session ? withTestSession(options, session) : options,
+    );
 
     return { status: response.status, body: (await response.json()) as T };
 }
@@ -109,6 +118,7 @@ function multipart(
 
 beforeAll(async () => {
     baseUrl = await listen();
+    session = await createTestSession();
     // The default uploader has no credentials in a test run; make that explicit
     // so a missing env var cannot turn into a confusing 502 assertion.
     setPhotoUploader(defaultUploader);
@@ -130,17 +140,22 @@ afterAll(async () => {
     await new Promise<void>((resolve) => {
         server.close(() => resolve());
     });
+    await session?.cleanup();
     await prisma.$disconnect();
 });
 
 function listen(): Promise<string> {
     return new Promise((resolve) => {
-        server = createApp().listen(0, "127.0.0.1", () => {
-            const address = server.address();
-            const port = typeof address === "object" ? address?.port : 0;
+        server = createApp({ publicOrigin: testOrigin }).listen(
+            0,
+            "127.0.0.1",
+            () => {
+                const address = server.address();
+                const port = typeof address === "object" ? address?.port : 0;
 
-            resolve(`http://127.0.0.1:${port}/api/v1`);
-        });
+                resolve(`http://127.0.0.1:${port}/api/v1`);
+            },
+        );
     });
 }
 

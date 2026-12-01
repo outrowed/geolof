@@ -94,10 +94,12 @@ export function findLocationById(id: string): Promise<Location | null> {
 
 export async function createReport(
     input: CreateReportInput,
+    ownerId: string,
     image: UploadedImage | null = null,
 ): Promise<ReportDetailView> {
     const report = await prisma.report.create({
         data: {
+            ownerId,
             reportType: input.reportType,
             itemName: input.itemName,
             categoryId: input.categoryId,

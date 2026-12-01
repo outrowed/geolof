@@ -1,0 +1,15 @@
+.account {
+    margin-block-start: var(--space-6);
+    padding: clamp(var(--space-4), 4vw, var(--space-8));
+}
+
+.account h1 {
+    color: var(--color-heading);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+}

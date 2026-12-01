@@ -24,6 +24,8 @@ export interface AppConfig {
     port: number;
     frontendOrigins: string[];
     databaseUrl: string;
+    authPublicOrigin: string;
+    casBase?: string;
     cloudinary: CloudinaryConfig;
 }
 
@@ -96,5 +98,9 @@ export const config: AppConfig = {
     port: parsePort(process.env.PORT),
     frontendOrigins: parseOrigins(process.env.FRONTEND_ORIGIN),
     databaseUrl: process.env.DATABASE_URL ?? "",
+    authPublicOrigin:
+        process.env.AUTH_PUBLIC_ORIGIN ??
+        (process.env.NODE_ENV === "production" ? "" : "http://localhost:5273"),
+    casBase: process.env.CAS_BASE,
     cloudinary: readCloudinary(),
 };
