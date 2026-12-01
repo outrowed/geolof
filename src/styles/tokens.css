@@ -1,6 +1,7 @@
 :root {
     color-scheme: light;
 
+    /* Blue is the persistent brand accent across top-level page heroes. */
     --palette-blue-900: #0b1f4d;
     --palette-blue-800: #12306e;
     --palette-blue-700: #1b44a0;

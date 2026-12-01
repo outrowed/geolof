@@ -17,6 +17,10 @@ Geolof uses native CSS custom properties and CSS Modules. No utility framework, 
 
 Product styles use semantic colors rather than palette entries. Red identifies lost reports, destructive actions, and validation errors; blue identifies found reports and primary actions. Status badges also include text; color is not the only cue. The supported theme is light.
 
+### Blue brand accent
+
+Blue is the persistent brand accent across the product, not only the found-item status. The homepage and reports directory heroes use `--gradient-hero`, anchored by `--color-heading` and `--color-primary`; navigation selection, links, focus rings, and primary buttons carry the same blue thread. Keep that accent when adding new top-level pages so orientation and primary actions feel related. Reserve red for lost items, destructive actions, and errors.
+
 ## Component contracts
 
 - `Button` supports native buttons, router links and anchors. Actions use buttons; navigation uses links. Only native buttons accept `disabled`.
