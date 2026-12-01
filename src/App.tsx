@@ -4,7 +4,6 @@ import { SiteLayout } from "./components/SiteChrome";
 import { AccountPage } from "./pages/AccountPage";
 import { HomePage } from "./pages/HomePage";
 import { MapPage } from "./pages/MapPage";
-import { PinnedReportPage } from "./pages/PinnedReportPage";
 import { ReportDetailPage } from "./pages/ReportDetailPage";
 import { ReportFormPage } from "./pages/ReportFormPage";
 import { ReportListPage } from "./pages/ReportListPage";
@@ -40,7 +39,6 @@ export function App() {
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/reports" element={<ReportListPage lostOnly />} />
                 <Route path="/report/:id" element={<ReportDetailPage />} />
-                <Route path="/new/pin" element={<PinnedReportPage />} />
                 <Route path="/new" element={<ReportFormPage />} />
                 {DesignSystemPage ? (
                     <Route

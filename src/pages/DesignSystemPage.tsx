@@ -40,7 +40,10 @@ const sample: ReportSummary = {
         slug: "gedung-a",
         name: "Gedung A Fasilkom UI",
     },
+    locationArea: "Gedung A Fasilkom UI",
     locationDetail: "Lantai 2, dekat lift",
+    latitude: null,
+    longitude: null,
     imageUrl: null,
     createdAt: "2026-11-29T05:00:00.000Z",
 };

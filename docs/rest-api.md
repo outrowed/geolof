@@ -9,7 +9,7 @@ Dokumen ini menetapkan kontrak publik antara frontend React dan backend Express 
 - Semua waktu memakai ISO 8601 UTC, misalnya `2026-11-16T08:30:00.000Z`.
 - ID memakai UUID. Nilai enum selalu huruf besar.
 - Rute di bawah ditulis relatif terhadap `/api/v1`; misalnya `GET /reports` berarti `GET /api/v1/reports`.
-- Laporan bersifat publik dan tidak memerlukan autentikasi. API publik ini sengaja tidak menyediakan endpoint edit atau hapus agar pengunjung tidak dapat mengubah atau menghapus laporan secara sewenang-wenang.
+- Laporan dapat dibaca publik tanpa autentikasi. `POST /reports` memerlukan sesi SSO UI; owner diambil dari sesi, bukan dari body. API publik ini sengaja tidak menyediakan endpoint edit atau hapus.
 
 Respons berhasil menggunakan properti `data`.
 
@@ -53,7 +53,10 @@ Objek ini dipakai pada daftar laporan.
     "slug": "fasilkom-a-building",
     "name": "Gedung A Fasilkom UI"
   },
+  "locationArea": "Gedung A Fasilkom UI",
   "locationDetail": "Ruang A206",
+  "latitude": -6.3645,
+  "longitude": 106.8287,
   "imageUrl": null,
   "createdAt": "2026-11-16T08:30:00.000Z"
 }
@@ -82,7 +85,10 @@ Objek ini dipakai pada daftar laporan.
     "slug": "fasilkom-a-building",
     "name": "Gedung A Fasilkom UI"
   },
+  "locationArea": "Gedung A Fasilkom UI",
   "locationDetail": "Ruang A206",
+  "latitude": -6.3645,
+  "longitude": 106.8287,
   "occurredAt": "2026-11-16T05:00:00.000Z",
   "imageUrl": null,
   "publicContact": {
@@ -95,6 +101,8 @@ Objek ini dipakai pada daftar laporan.
 
 Nilai `reportType` adalah `LOST` atau `FOUND`. Nilai `publicContact.method` adalah `EMAIL`, `PHONE`, atau `WHATSAPP`.
 
+`latitude` dan `longitude` bernilai `null` untuk laporan tanpa titik peta, atau berisi pasangan angka untuk laporan yang dapat ditampilkan pada peta. Peta memakai filter `hasCoordinates=true`; keduanya tidak pernah dikirim terpisah.
+
 ## Endpoints
 
 ### `GET /reports`
@@ -106,7 +114,9 @@ Mengambil daftar laporan publik dengan pencarian, filter, dan pagination. Lapora
 | `q` | string | Tidak | Pencarian case-insensitive pada nama barang. Spasi awal/akhir diabaikan. Maksimum 100 karakter. |
 | `type` | `LOST` atau `FOUND` | Tidak | Menyaring jenis laporan. |
 | `category` | string | Tidak | Slug kategori, misalnya `electronics`. |
-| `location` | string | Tidak | Slug lokasi predefined, termasuk `other`; misalnya `fasilkom-a-building` atau `other`. |
+| `area` | string | Tidak | Pencarian case-insensitive pada deskripsi area laporan. |
+| `location` | string | Tidak | Slug lokasi legacy; dipertahankan untuk laporan lama. |
+| `hasCoordinates` | `true` atau `false` | Tidak | Jika `true`, hanya laporan yang memiliki pasangan latitude/longitude. Dipakai peta. |
 | `page` | integer | Tidak | Nomor halaman, minimum `1`, default `1`. |
 | `limit` | integer | Tidak | Jumlah item per halaman, minimum `1`, maksimum `50`, default `12`. |
 
@@ -135,7 +145,10 @@ Contoh respons `200 OK`:
         "slug": "fasilkom-a-building",
         "name": "Gedung A Fasilkom UI"
       },
+      "locationArea": "Gedung A Fasilkom UI",
       "locationDetail": "Dekat stop kontak ruang A101",
+      "latitude": -6.3645,
+      "longitude": 106.8287,
       "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/lost-found/charger.jpg",
       "createdAt": "2026-11-16T08:30:00.000Z"
     }
@@ -189,7 +202,10 @@ Contoh respons `200 OK`:
       "slug": "fasilkom-a-building",
       "name": "Gedung A Fasilkom UI"
     },
+    "locationArea": "Gedung A Fasilkom UI",
     "locationDetail": "Lorong lantai 2",
+    "latitude": null,
+    "longitude": null,
     "occurredAt": "2026-11-16T04:15:00.000Z",
     "imageUrl": null,
     "publicContact": {
@@ -223,8 +239,10 @@ Tanpa foto, kirim body berikut sebagai `application/json`.
   "categoryId": "db5eb9fd-73d8-4c2e-86e2-9a34ac94fdca",
   "categoryOther": null,
   "description": "Tumbler hitam 600 ml dengan stiker kucing di bagian bawah.",
-  "locationId": "eb3f0895-f5f2-4e18-9e16-19596e8b1351",
+  "locationArea": "Gedung A Fasilkom UI",
   "locationDetail": "Ruang A206",
+  "latitude": -6.3645,
+  "longitude": 106.8287,
   "occurredAt": "2026-11-16T05:00:00.000Z",
   "contact": {
     "method": "WHATSAPP",
@@ -251,8 +269,11 @@ Aturan validasi body:
 | `categoryId` | Wajib; UUID kategori yang tersedia. |
 | `categoryOther` | Wajib 3 sampai 100 karakter jika kategori yang dipilih memiliki slug `other`; selain itu boleh `null`. |
 | `description` | Wajib; 10 sampai 2.000 karakter. |
-| `locationId` | Wajib; UUID lokasi dari `GET /locations`, termasuk lokasi ber-slug `other`. |
-| `locationDetail` | Opsional dan maksimum 200 karakter untuk lokasi biasa. Wajib 3 sampai 200 karakter setelah trim jika `locationId` merujuk ke lokasi ber-slug `other`; nilainya menjadi nama lokasi kustom pelapor. |
+| `locationArea` | Wajib untuk laporan baru; 3 sampai 200 karakter setelah trim. |
+| `locationId` | Opsional; hanya untuk kompatibilitas laporan lama. Jangan gunakan pada form baru. |
+| `locationDetail` | Opsional; maksimum 200 karakter. Detail ruangan/sublokasi di dalam area, misalnya `Ruang A206`, `kantin`, `taman`, atau `lantai 2`. |
+| `latitude` | Opsional; angka -90 sampai 90. Harus dikirim bersama `longitude`. |
+| `longitude` | Opsional; angka -180 sampai 180. Harus dikirim bersama `latitude`. |
 | `occurredAt` | Opsional; waktu ISO 8601 yang tidak boleh berada di masa depan. |
 | `contact.method` | Wajib; `EMAIL`, `PHONE`, atau `WHATSAPP`. |
 | `contact.value` | Wajib; harus cocok dengan metode kontak yang dipilih. Hanya nilai ini yang boleh diekspos sebagai kontak publik. |
@@ -272,12 +293,11 @@ Contoh respons `201 Created` menggunakan bentuk detail laporan:
     },
     "categoryOther": null,
     "description": "Tumbler hitam 600 ml dengan stiker kucing di bagian bawah.",
-    "location": {
-      "id": "eb3f0895-f5f2-4e18-9e16-19596e8b1351",
-      "slug": "fasilkom-a-building",
-      "name": "Gedung A Fasilkom UI"
-    },
+    "location": null,
+    "locationArea": "Gedung A Fasilkom UI",
     "locationDetail": "Ruang A206",
+    "latitude": -6.3645,
+    "longitude": 106.8287,
     "occurredAt": "2026-11-16T05:00:00.000Z",
     "imageUrl": null,
     "publicContact": {
@@ -295,6 +315,8 @@ Status yang mungkin:
 | --- | --- | --- |
 | `201` | - | Laporan dan referensi gambar opsional berhasil dibuat. |
 | `400` | `VALIDATION_ERROR` | Body, JSON di field `data`, atau parameter gambar tidak valid. |
+| `401` | `AUTH_REQUIRED` | Tidak ada sesi SSO UI yang valid. |
+| `403` | `INVALID_ORIGIN` | Permintaan menulis tidak berasal dari origin Geolof. |
 | `404` | `CATEGORY_NOT_FOUND` atau `LOCATION_NOT_FOUND` | ID kategori atau lokasi tidak tersedia. |
 | `413` | `FILE_TOO_LARGE` | Foto melebihi 5 MB. |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | Foto bukan JPEG, PNG, atau WebP. |
@@ -319,7 +341,7 @@ Contoh respons `200 OK`:
 
 ### `GET /locations`
 
-Mengambil semua lokasi predefined yang valid untuk filter dan form laporan, termasuk lokasi ber-slug `other`. Frontend menampilkan nama lokasi biasa sebagai pilihan. Ketika pengguna memilih `other`, frontend harus mengganti label `locationDetail` menjadi "Nama lokasi" dan menjadikannya wajib. Untuk lokasi lain, `locationDetail` tetap opsional dan dapat dipakai untuk lantai atau nomor ruangan.
+Mengambil lokasi predefined lama. Form laporan baru memakai `locationArea` bebas dan tidak lagi membutuhkan endpoint ini; data lama tetap dapat menampilkan relasi lokasi sebagai fallback.
 
 Contoh respons `200 OK`:
 
@@ -345,16 +367,16 @@ Contoh respons `200 OK`:
 }
 ```
 
-Untuk membuat laporan dengan lokasi kustom, kirim ID lokasi ber-slug `other` dan gunakan `locationDetail` untuk nama lokasi; misalnya:
+Untuk membuat laporan dengan area dan sublokasi bebas, kirim `locationArea` dan detail opsional; misalnya:
 
 ```json
 {
-  "locationId": "b1000000-0000-4000-8000-000000000006",
-  "locationDetail": "Kantin Fakultas Teknik, dekat pintu timur"
+  "locationArea": "Fakultas Teknik UI",
+  "locationDetail": "Kantin lantai 1, dekat pintu timur"
 }
 ```
 
-Pada `GET /reports`, parameter `location` menerima semua slug lokasi predefined. Gunakan `location=other` untuk mengembalikan laporan yang menggunakan nama lokasi kustom dalam `locationDetail`.
+Pada `GET /reports`, gunakan `area` untuk mencari deskripsi area. Parameter `location` hanya dipertahankan untuk filter laporan lama berbasis slug lokasi.
 
 Kedua endpoint metadata mengembalikan `200 OK` atau `500 INTERNAL_ERROR`.
 

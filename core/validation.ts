@@ -56,17 +56,41 @@ export const createReportSchema = z
         categoryId: uuid,
         categoryOther: customName.nullish(),
         description,
-        locationId: uuid,
+        locationArea: z
+            .string()
+            .trim()
+            .min(3)
+            .max(MAX_LOCATION_DETAIL)
+            .optional(),
+        locationId: uuid.optional(),
         locationDetail: z.string().trim().max(MAX_LOCATION_DETAIL).nullish(),
+        latitude: z.number().min(-90).max(90).nullish(),
+        longitude: z.number().min(-180).max(180).nullish(),
         occurredAt: isoTimestamp.nullish(),
         contact: contactSchema,
     })
     .superRefine((body, context) => {
+        if (!body.locationArea && !body.locationId) {
+            context.addIssue({
+                code: "custom",
+                path: ["locationArea"],
+                message: "Provide a location area or a legacy location.",
+            });
+        }
+
         if (body.occurredAt && new Date(body.occurredAt) > new Date()) {
             context.addIssue({
                 code: "custom",
                 path: ["occurredAt"],
                 message: "Must not be in the future.",
+            });
+        }
+
+        if ((body.latitude == null) !== (body.longitude == null)) {
+            context.addIssue({
+                code: "custom",
+                path: [body.latitude == null ? "latitude" : "longitude"],
+                message: "Latitude and longitude must be provided together.",
             });
         }
 
@@ -88,7 +112,12 @@ export const listReportsQuerySchema = z.object({
     q: z.string().trim().max(100).optional(),
     type: reportTypeSchema.optional(),
     category: z.string().trim().max(50).optional(),
+    area: z.string().trim().max(200).optional(),
     location: z.string().trim().max(80).optional(),
+    hasCoordinates: z
+        .enum(["true", "false"])
+        .transform((value) => value === "true")
+        .optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(12),
 });

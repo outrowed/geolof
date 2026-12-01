@@ -8,44 +8,33 @@ import { ReportCard } from "../components/ReportCard";
 import surface from "../components/Surface.module.css";
 import type {
     CategoryView,
-    LocationView,
     Pagination,
     ReportSummary,
     ReportType,
 } from "../lib/api";
-import {
-    ApiError,
-    fetchCategories,
-    fetchLocations,
-    fetchReports,
-} from "../lib/api";
+import { ApiError, fetchCategories, fetchReports } from "../lib/api";
 import type { SelectOption } from "../lib/options";
-import {
-    REPORT_TYPES,
-    toCategoryOptions,
-    toLocationOptions,
-} from "../lib/options";
-import { mapLink, readPinnedReports } from "../lib/pinned-reports";
+import { REPORT_TYPES, toCategoryOptions } from "../lib/options";
+
 import styles from "./ReportListPage.module.css";
 
 interface Filters {
     q: string;
     type: ReportType | "";
     category: string;
-    location: string;
+    area: string;
 }
 
 const initialFilters: Filters = {
     q: "",
     type: "",
     category: "",
-    location: "",
+    area: "",
 };
 
 const PAGE_SIZE = 12;
 
 export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
-    const [pinnedReports] = useState(readPinnedReports);
     const [reports, setReports] = useState<ReportSummary[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [page, setPage] = useState(1);
@@ -55,7 +44,6 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
     const [errorMessage, setErrorMessage] = useState("");
     const [filters, setFilters] = useState<Filters>(initialFilters);
     const [categories, setCategories] = useState<CategoryView[]>([]);
-    const [locations, setLocations] = useState<LocationView[]>([]);
 
     useEffect(() => {
         document.title = "Laporan · Geolof";
@@ -65,13 +53,9 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
     useEffect(() => {
         const controller = new AbortController();
 
-        Promise.all([
-            fetchCategories(controller.signal),
-            fetchLocations(controller.signal),
-        ])
-            .then(([nextCategories, nextLocations]) => {
+        fetchCategories(controller.signal)
+            .then((nextCategories) => {
                 setCategories(nextCategories);
-                setLocations(nextLocations);
             })
             .catch(() => {
                 // The listing still works without filter options.
@@ -105,7 +89,7 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                         q: filters.q,
                         type: lostOnly ? "LOST" : filters.type,
                         category: filters.category,
-                        location: filters.location,
+                        area: filters.area,
                         page,
                         limit: PAGE_SIZE,
                     },
@@ -142,10 +126,6 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
     const categoryOptions = useMemo(
         () => toCategoryOptions(categories),
         [categories],
-    );
-    const locationOptions = useMemo(
-        () => toLocationOptions(locations),
-        [locations],
     );
 
     /* The retry control re-issues the same request rather than changing state:
@@ -191,7 +171,11 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                                     : "Telusuri laporan barang hilang dan temuan di Fasilkom UI."}
                             </p>
                             <div className={styles.heroActions}>
-                                <Button as={Link} to="/new/pin" variant="red">
+                                <Button
+                                    as={Link}
+                                    to="/new?type=LOST"
+                                    variant="red"
+                                >
                                     Laporkan barang hilang
                                 </Button>
                                 <Button as={Link} to="/map" variant="light">
@@ -223,27 +207,6 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
             </section>
 
             <Container>
-                {pinnedReports.length > 0 ? (
-                    <section
-                        className={`${surface.surface} ${styles.localReports}`}
-                        aria-labelledby="local-report-heading"
-                    >
-                        <h2 id="local-report-heading">
-                            Laporan berpin di browser ini
-                        </h2>
-                        <ul>
-                            {pinnedReports.map((report) => (
-                                <li key={report.id}>
-                                    <Link
-                                        to={`${mapLink(report)}&report=${encodeURIComponent(report.id)}`}
-                                    >
-                                        {report.title}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                ) : null}
                 <search
                     className={`${surface.surface} ${styles.filters}${lostOnly ? ` ${styles.lostFilters}` : ""}`}
                     aria-label="Filter laporan"
@@ -298,21 +261,16 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                         </Select>
                     </Field>
 
-                    <Field name="filter-location" label="Lokasi">
-                        <Select
-                            id="filter-location"
-                            value={filters.location}
+                    <Field name="filter-area" label="Area">
+                        <Input
+                            id="filter-area"
+                            type="text"
+                            value={filters.area}
+                            placeholder="mis. Gedung A, jalan, fakultas"
                             onChange={(event) =>
-                                updateFilter("location", event.target.value)
+                                updateFilter("area", event.target.value)
                             }
-                        >
-                            <option value="">Semua lokasi</option>
-                            {locationOptions.map((option: SelectOption) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </Select>
+                        />
                     </Field>
 
                     <Button

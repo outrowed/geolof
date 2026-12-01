@@ -1,4 +1,4 @@
-import type { MapPoint } from "./pinned-reports";
+import type { MapPoint } from "./map-links";
 
 export const campusName = "Kampus UI Depok";
 

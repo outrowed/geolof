@@ -19,7 +19,7 @@ export interface ReportFormValues {
     categorySlug: string;
     /** Only used when the selected category is `other`. */
     categoryOther: string;
-    locationSlug: string;
+    locationArea: string;
     room: string;
     date: string;
     description: string;
@@ -61,8 +61,10 @@ export function validateReportForm(
         }
     }
 
-    if (!form.locationSlug) {
-        errors.locationSlug = "Silakan pilih lokasi.";
+    if (form.locationArea.trim().length < 3) {
+        errors.locationArea = "Silakan isi area lokasi (minimal 3 karakter).";
+    } else if (form.locationArea.trim().length > ROOM_LIMIT) {
+        errors.locationArea = `Area lokasi maksimal ${ROOM_LIMIT} karakter.`;
     }
 
     if (!form.date) {

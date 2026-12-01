@@ -37,7 +37,7 @@ describe("HomePage", () => {
             screen
                 .getByRole("link", { name: "Laporkan barang hilang" })
                 .getAttribute("href"),
-        ).toBe("/new/pin");
+        ).toBe("/new?type=LOST");
         expect(
             screen
                 .getByRole("link", { name: "Lihat daftar laporan" })

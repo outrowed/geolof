@@ -40,7 +40,10 @@ interface TestReport {
     itemName: string;
     category: TestCategory;
     location: TestCategory;
+    locationArea: string;
     locationDetail: string | null;
+    latitude: number | null;
+    longitude: number | null;
     imageUrl: string | null;
     createdAt: string;
     description?: string;
@@ -276,6 +279,8 @@ describe("POST /reports", () => {
                 description: "Laporan yang dibuat oleh pengujian integrasi.",
                 locationId: location.id,
                 locationDetail: "Meja baca lantai 1",
+                latitude: -6.3645,
+                longitude: 106.8287,
                 occurredAt: "2026-11-16T05:00:00.000Z",
                 contact: { method: "EMAIL", value: "uji@example.com" },
             }),
@@ -284,11 +289,115 @@ describe("POST /reports", () => {
         expect(status).toBe(201);
         createdReportIds.push(body.data.id);
         expect(body.data.itemName).toBe("Botol uji integrasi");
+        expect(body.data.latitude).toBe(-6.3645);
+        expect(body.data.longitude).toBe(106.8287);
         expect(body.data.publicContact).toEqual({
             method: "EMAIL",
             value: "uji@example.com",
         });
         expect(body.data).not.toHaveProperty("imagePublicId");
+
+        const mapped = await request<TestListBody>(
+            "/reports?hasCoordinates=true&limit=50",
+        );
+        expect(
+            mapped.body.data.some((report) => report.id === body.data.id),
+        ).toBe(true);
+    });
+
+    it("requires latitude and longitude as a pair", async () => {
+        const { body: categories } =
+            await request<TestReferenceBody>("/categories");
+        const { body: locations } =
+            await request<TestReferenceBody>("/locations");
+        const category = categories.data.find((item) => item.slug === "bottle");
+        const location = locations.data.find(
+            (item) => item.slug === "fasilkom-library",
+        );
+
+        if (!category || !location) {
+            throw new Error(
+                "Seed data is missing the expected reference rows.",
+            );
+        }
+
+        const { status, body } = await request<TestErrorBody>("/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "LOST",
+                itemName: "Koordinat tidak lengkap",
+                categoryId: category.id,
+                description: "Laporan yang hanya memiliki satu koordinat.",
+                locationId: location.id,
+                latitude: -6.36,
+                contact: { method: "EMAIL", value: "uji@example.com" },
+            }),
+        });
+
+        expect(status).toBe(400);
+        expect(body.error.code).toBe("VALIDATION_ERROR");
+    });
+
+    it("creates a report with a free-text area and sublocation", async () => {
+        const { body: categories } =
+            await request<TestReferenceBody>("/categories");
+        const category = categories.data.find((item) => item.slug === "bottle");
+
+        if (!category) {
+            throw new Error("Seed data is missing the bottle category.");
+        }
+
+        const { status, body } = await request<TestDetailBody>("/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "LOST",
+                itemName: "Botol area bebas",
+                categoryId: category.id,
+                description: "Laporan dengan area dan detail sublokasi.",
+                locationArea: "Gedung A Fasilkom UI",
+                locationDetail: "Kantin lantai 1, dekat lift",
+                contact: { method: "EMAIL", value: "area@example.com" },
+            }),
+        });
+
+        expect(status).toBe(201);
+        createdReportIds.push(body.data.id);
+        expect(body.data.locationArea).toBe("Gedung A Fasilkom UI");
+        expect(body.data.locationDetail).toBe("Kantin lantai 1, dekat lift");
+
+        const filtered = await request<TestListBody>(
+            "/reports?area=Gedung%20A&limit=50",
+        );
+        expect(
+            filtered.body.data.some((report) => report.id === body.data.id),
+        ).toBe(true);
+    });
+
+    it("requires a location area when no legacy location is supplied", async () => {
+        const { body: categories } =
+            await request<TestReferenceBody>("/categories");
+        const category = categories.data.find((item) => item.slug === "bottle");
+
+        if (!category) {
+            throw new Error("Seed data is missing the bottle category.");
+        }
+
+        const { status, body } = await request<TestErrorBody>("/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "LOST",
+                itemName: "Tanpa area",
+                categoryId: category.id,
+                description: "Laporan tanpa area lokasi.",
+                contact: { method: "EMAIL", value: "area@example.com" },
+            }),
+        });
+
+        expect(status).toBe(400);
+        expect(body.error.code).toBe("VALIDATION_ERROR");
     });
 
     it("requires locationDetail when the location is other", async () => {

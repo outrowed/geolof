@@ -41,7 +41,9 @@ export async function findReportPage({
     q,
     type,
     category,
+    area,
     location,
+    hasCoordinates,
     page,
     limit,
 }: ListReportsQuery): Promise<ReportPageView> {
@@ -49,7 +51,13 @@ export async function findReportPage({
         ...(type ? { reportType: type } : {}),
         ...(q ? { itemName: { contains: q, mode: "insensitive" } } : {}),
         ...(category ? { category: { slug: category } } : {}),
+        ...(area
+            ? { locationArea: { contains: area, mode: "insensitive" } }
+            : {}),
         ...(location ? { location: { slug: location } } : {}),
+        ...(hasCoordinates
+            ? { latitude: { not: null }, longitude: { not: null } }
+            : {}),
     };
 
     const [totalItems, reports] = await prisma.$transaction([
@@ -105,8 +113,11 @@ export async function createReport(
             categoryId: input.categoryId,
             categoryOther: input.categoryOther ?? null,
             description: input.description,
-            locationId: input.locationId,
+            locationArea: input.locationArea,
+            locationId: input.locationId ?? null,
             locationDetail: input.locationDetail ?? null,
+            latitude: input.latitude ?? null,
+            longitude: input.longitude ?? null,
             occurredAt: input.occurredAt ? new Date(input.occurredAt) : null,
             imageUrl: image?.url ?? null,
             imagePublicId: image?.publicId ?? null,

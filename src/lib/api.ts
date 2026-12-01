@@ -26,8 +26,11 @@ export interface ReportSummary {
     reportType: ReportType;
     itemName: string;
     category: CategoryView;
-    location: LocationView;
+    location: LocationView | null;
+    locationArea: string;
     locationDetail: string | null;
+    latitude: number | null;
+    longitude: number | null;
     imageUrl: string | null;
     createdAt: string;
 }
@@ -62,7 +65,8 @@ export interface ReportFilters {
     q?: string;
     type?: ReportType | "";
     category?: string;
-    location?: string;
+    area?: string;
+    hasCoordinates?: boolean;
     page?: number;
     limit?: number;
 }
@@ -73,8 +77,10 @@ export interface CreateReportInput {
     categoryId: string;
     categoryOther: string | null;
     description: string;
-    locationId: string;
+    locationArea: string;
     locationDetail: string | null;
+    latitude: number | null;
+    longitude: number | null;
     occurredAt: string | null;
     contact: PublicContact;
 }
@@ -152,8 +158,12 @@ function buildQuery(filters: ReportFilters): string {
         params.set("category", filters.category);
     }
 
-    if (filters.location) {
-        params.set("location", filters.location);
+    if (filters.area) {
+        params.set("area", filters.area);
+    }
+
+    if (filters.hasCoordinates) {
+        params.set("hasCoordinates", "true");
     }
 
     params.set("page", String(filters.page ?? 1));
@@ -175,6 +185,26 @@ export async function fetchReports(
         data: payload.data ?? [],
         pagination: payload.pagination,
     };
+}
+
+export async function fetchMapReports(
+    signal?: AbortSignal,
+): Promise<ReportSummary[]> {
+    const first = await fetchReports(
+        { hasCoordinates: true, page: 1, limit: 50 },
+        signal,
+    );
+    const reports = [...first.data];
+
+    for (let page = 2; page <= first.pagination.totalPages; page += 1) {
+        const next = await fetchReports(
+            { hasCoordinates: true, page, limit: 50 },
+            signal,
+        );
+        reports.push(...next.data);
+    }
+
+    return reports;
 }
 
 export async function fetchReport(

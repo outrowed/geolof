@@ -1,5 +1,5 @@
 import { campusPlaces } from "../lib/campus-places";
-import type { MapPoint } from "../lib/pinned-reports";
+import type { MapPoint } from "../lib/map-links";
 import styles from "./CampusNavigation.module.css";
 import { Select } from "./Control";
 import { Field } from "./Field";

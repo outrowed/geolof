@@ -4,45 +4,83 @@ import {
     fireEvent,
     render,
     screen,
-    waitFor,
     within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
-import {
-    mapLink,
-    readPinnedReports,
-    savePinnedReport,
-} from "../../src/lib/pinned-reports";
+import { mapLink } from "../../src/lib/map-links";
+
+const report = {
+    id: "report-1",
+    reportType: "LOST",
+    itemName: "Dompet ungu",
+    category: { id: "bag", slug: "bag", name: "Tas" },
+    location: { id: "library", slug: "library", name: "Perpustakaan" },
+    locationDetail: "Meja baca lantai 2",
+    latitude: -6.3645,
+    longitude: 106.8287,
+    imageUrl: null,
+    createdAt: "2026-12-10T03:00:00.000Z",
+};
+
+const emptyPage = {
+    data: [] as Array<typeof report>,
+    pagination: {
+        page: 1,
+        limit: 50,
+        totalItems: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+    },
+};
+
+const reportPage = {
+    data: [report],
+    pagination: {
+        page: 1,
+        limit: 50,
+        totalItems: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+    },
+};
+
+type MapPageResponse = {
+    data: Array<typeof report>;
+    pagination: typeof emptyPage.pagination;
+};
+
+function stubMapApi(page: MapPageResponse = emptyPage) {
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+            if (String(input).includes("/reports?")) {
+                return new Response(JSON.stringify(page), {
+                    status: 200,
+                    headers: { "Content-Type": "application/json" },
+                });
+            }
+            return new Response(JSON.stringify({ data: null }), {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+            });
+        }),
+    );
+}
 
 vi.mock("react-map-gl/maplibre", () => ({
     Map: ({
         children,
         mapStyle,
-        onClick,
     }: {
         children: ReactNode;
         mapStyle: string;
-        onClick?: (event: object) => void;
     }) => (
         <div data-testid="map-renderer" data-style={mapStyle}>
-            {onClick ? (
-                <button
-                    type="button"
-                    onClick={() =>
-                        onClick({
-                            lngLat: {
-                                wrap: () => ({ lng: 106.8287 }),
-                                lat: -6.3645,
-                            },
-                        })
-                    }
-                >
-                    Pilih titik uji
-                </button>
-            ) : null}
             {children}
         </div>
     ),
@@ -64,7 +102,7 @@ vi.mock("react-map-gl/maplibre", () => ({
 
 afterEach(() => {
     cleanup();
-    localStorage.clear();
+    vi.unstubAllGlobals();
 });
 
 function renderPath(path: string) {
@@ -75,8 +113,10 @@ function renderPath(path: string) {
     );
 }
 
-it("loads Liberty through the MapLibre renderer and displays linked credits", async () => {
+it("loads API reports on the map and links a selected report to its detail", async () => {
+    stubMapApi(reportPage);
     renderPath("/map");
+
     expect(
         (await screen.findByTestId("map-renderer")).getAttribute("data-style"),
     ).toBe("https://tiles.openfreemap.org/styles/liberty");
@@ -86,55 +126,30 @@ it("loads Liberty through the MapLibre renderer and displays linked credits", as
             .getAttribute("href"),
     ).toBe("https://www.openstreetmap.org/copyright");
     expect(screen.getByRole("link", { name: "OpenFreeMap" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /OpenMapTiles/ })).toBeTruthy();
     const navbar = within(
         screen.getByRole("navigation", { name: "Navigasi utama" }),
     );
     expect(
-        navbar.getByRole("link", { name: "Geolof" }).getAttribute("href"),
-    ).toBe("/");
-    expect(navbar.getByRole("link", { name: "Peta" })).toHaveProperty(
-        "pathname",
-        "/map",
-    );
-    expect(
         navbar.getByRole("link", { name: "Peta" }).getAttribute("aria-current"),
     ).toBe("page");
-    expect(screen.getByRole("link", { name: /OpenMapTiles/ })).toBeTruthy();
     expect(
         screen
             .getByRole("link", { name: /Laporkan barang hilang/ })
             .getAttribute("href"),
-    ).toBe("/new/pin");
-});
+    ).toBe("/new");
 
-it("saves a picked point in the browser and reopens it directly on the map", async () => {
-    renderPath("/new/pin");
-    const submit = screen.getByRole("button", {
-        name: "Simpan pin di browser",
-    });
-    fireEvent.click(submit);
-    expect(screen.getByText("Isi nama barang.")).toBeTruthy();
-    expect(readPinnedReports()).toEqual([]);
-    fireEvent.change(screen.getByRole("textbox", { name: "Nama barang" }), {
-        target: { value: "Dompet ungu" },
-    });
-    fireEvent.click(
-        await screen.findByRole("button", { name: "Pilih titik uji" }),
-    );
-    expect(
-        screen.getByRole<HTMLInputElement>("textbox", { name: "Lintang" })
-            .value,
-    ).toBe("-6.364500");
-    fireEvent.click(submit);
+    const pin = await screen.findByRole("button", { name: "Pin: Dompet ungu" });
+    expect(pin).toBeTruthy();
+    fireEvent.click(pin);
     expect(
         await screen.findByRole("heading", { name: "Dompet ungu" }),
     ).toBeTruthy();
-    expect(readPinnedReports()).toMatchObject([
-        { title: "Dompet ungu", longitude: 106.8287, latitude: -6.3645 },
-    ]);
     expect(
-        await screen.findByRole("button", { name: "Pin: Dompet ungu" }),
-    ).toBeTruthy();
+        screen
+            .getByRole("link", { name: "Lihat laporan" })
+            .getAttribute("href"),
+    ).toBe("/report/report-1");
     expect(
         screen
             .getByRole("link", { name: "Buka di OpenStreetMap" })
@@ -147,10 +162,9 @@ it("saves a picked point in the browser and reopens it directly on the map", asy
     ).not.toMatch(/report=|Dompet/);
 });
 
-it("opens a coordinate-only link without a locally stored report", async () => {
-    renderPath(
-        `${mapLink({ longitude: 106.831, latitude: -6.36 })}&report=unknown`,
-    );
+it("opens a coordinate-only link without an API report", async () => {
+    stubMapApi();
+    renderPath(mapLink({ longitude: 106.831, latitude: -6.36 }));
     expect(
         await screen.findByRole("heading", { name: "Lokasi dari tautan" }),
     ).toBeTruthy();
@@ -159,53 +173,17 @@ it("opens a coordinate-only link without a locally stored report", async () => {
     ).toBe("-6.36");
 });
 
-it("shows error feedback rather than navigating when storage is blocked", async () => {
-    renderPath("/new/pin");
-    expect(
-        screen.getByRole("navigation", { name: "Navigasi utama" }),
-    ).toBeTruthy();
-    const write = vi
-        .spyOn(Storage.prototype, "setItem")
-        .mockImplementation(() => {
-            throw new DOMException("Blocked", "SecurityError");
-        });
-    try {
-        fireEvent.change(screen.getByRole("textbox", { name: "Nama barang" }), {
-            target: { value: "Pulpen" },
-        });
-        fireEvent.click(
-            await screen.findByRole("button", { name: "Pilih titik uji" }),
-        );
-        fireEvent.click(
-            screen.getByRole("button", { name: "Simpan pin di browser" }),
-        );
-        expect(await screen.findByRole("alert")).toHaveProperty(
-            "textContent",
-            "Tidak dapat menyimpan laporan. Periksa izin penyimpanan browser.",
-        );
-    } finally {
-        write.mockRestore();
-    }
-});
-
-it("ignores corrupt local records and retains valid pins across reloads", async () => {
-    localStorage.setItem("geolof.pinned-reports.v1", "{");
-    expect(readPinnedReports()).toEqual([]);
-    const entry = savePinnedReport({
-        title: "Pulpen",
-        description: "",
-        longitude: 106.831,
-        latitude: -6.36,
-    });
-    localStorage.setItem(
-        "geolof.pinned-reports.v1",
-        JSON.stringify([{ ...entry, longitude: 200 }, entry]),
+it("shows a retry state when the map report request fails", async () => {
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+            throw new Error("network");
+        }),
     );
-    expect(readPinnedReports()).toEqual([entry]);
     renderPath("/map");
-    await waitFor(() =>
-        expect(
-            screen.getAllByRole("button", { name: "Pin: Pulpen" }),
-        ).toHaveLength(1),
+    expect(await screen.findByRole("alert")).toHaveProperty(
+        "textContent",
+        "Periksa koneksi lalu coba lagi.",
     );
+    expect(screen.getByRole("button", { name: "Coba lagi" })).toBeTruthy();
 });

@@ -56,6 +56,28 @@
     font-size: var(--text-sm);
 }
 
+.mapBox {
+    min-width: 0;
+    margin-inline: 0;
+    margin-block: 0;
+    padding: var(--space-4);
+    border: 1.5px solid var(--color-surface-selected);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-subtle);
+}
+
+.mapBox legend {
+    padding: 0 var(--space-2);
+    color: var(--color-link);
+}
+
+.mapPicker {
+    height: clamp(15rem, 42svh, 23rem);
+    margin-block-end: var(--space-3);
+    overflow: hidden;
+    border-radius: var(--radius-control);
+}
+
 .photoBox {
     margin-block: 0;
     padding: var(--space-4) var(--space-4);

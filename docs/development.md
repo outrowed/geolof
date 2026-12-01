@@ -85,15 +85,14 @@ Frontend adalah aplikasi React yang memanggil API sungguhan; tidak ada lagi peny
 | Halaman | Route | Sumber data |
 | --- | --- | --- |
 | Beranda | `/` | Statis |
-| Peta | `/map` | OpenStreetMap melalui OpenFreeMap; laporan berpin tersimpan di browser |
+| Peta | `/map` | OpenStreetMap melalui OpenFreeMap; `GET /reports?hasCoordinates=true` |
 | Daftar barang hilang | `/reports` | `GET /reports?type=LOST` dengan pencarian, filter kategori/lokasi, dan pagination |
 | Detail laporan | `/report/:id` | `GET /reports/:id` |
-| Pasang pin barang hilang | `/new/pin` | Penyimpanan lokal browser; tidak mengirim ke API |
 | Masuk / akun | `/account` | SSO UI CAS; sesi disimpan di API |
-| Buat laporan publik tanpa pin | `/new` | `POST /reports`; memerlukan sesi SSO |
+| Buat laporan publik | `/new` | `POST /reports`; memerlukan sesi SSO; pin peta opsional |
 | Design system | `/design` | Katalog komponen; hanya di server dev |
 
-Kategori dan lokasi diambil dari `GET /categories` dan `GET /locations`, jadi menambah data di database langsung muncul di formulir.
+Kategori diambil dari `GET /categories`; area lokasi dan detail sublokasi diisi bebas pada formulir. `GET /locations` dipertahankan untuk laporan lama.
 
 `src/lib/api.ts` adalah satu-satunya lapisan yang menyentuh jaringan. Base URL relatif (`/api/v1`), sehingga browser, Vite, dan preview semuanya bekerja tanpa konfigurasi CORS.
 

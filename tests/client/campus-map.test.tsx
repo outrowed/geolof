@@ -79,26 +79,6 @@ it("opens a shared point without overriding it with the campus preset", () => {
     expect(camera.fitBounds).not.toHaveBeenCalled();
 });
 
-it("does not select a report location when navigating to a landmark", () => {
-    preview("/new/pin");
-    fireEvent.change(
-        screen.getByRole("combobox", { name: "Tempat di kampus" }),
-        { target: { value: "station" } },
-    );
-    expect(camera.jumpTo).toHaveBeenCalledWith(
-        expect.objectContaining({ center: [106.8317103, -6.3597867] }),
-    );
-    const latitude = screen.getByRole<HTMLInputElement>("textbox", {
-        name: "Lintang",
-    });
-    expect(latitude.value).toBe("");
-    fireEvent.change(latitude, { target: { value: "-7.9" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Bujur" }), {
-        target: { value: "110.3" },
-    });
-    expect(screen.getByText(/di luar tampilan kampus/)).toBeTruthy();
-});
-
 it("places every sourced landmark inside the displayed campus area", () => {
     expect(campusPlaces).toHaveLength(5);
     expect(campusPlaces.every(inCampusView)).toBe(true);

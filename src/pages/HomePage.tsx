@@ -4,7 +4,7 @@ import { Button } from "../components/Button";
 import { Container } from "../components/Container";
 import surface from "../components/Surface.module.css";
 import { campusPlaces } from "../lib/campus-places";
-import { mapLink } from "../lib/pinned-reports";
+import { mapLink } from "../lib/map-links";
 import styles from "./HomePage.module.css";
 
 const steps = [
@@ -18,7 +18,7 @@ const steps = [
     },
     {
         title: "Telusuri kembali",
-        body: "Buka daftar laporan atau pin lokasi yang tersimpan di browser.",
+        body: "Buka daftar laporan atau titik lokasi yang dibagikan.",
     },
 ];
 
@@ -56,7 +56,11 @@ export function HomePage() {
                                 <Button as={Link} to="/map" variant="light">
                                     Buka peta
                                 </Button>
-                                <Button as={Link} to="/new/pin" variant="red">
+                                <Button
+                                    as={Link}
+                                    to="/new?type=LOST"
+                                    variant="red"
+                                >
                                     Laporkan barang hilang
                                 </Button>
                                 <Link
@@ -149,18 +153,22 @@ export function HomePage() {
                                 Barang hilang? Mulai dari titik terakhirnya.
                             </h2>
                             <p>
-                                Pasang pin untuk catatan di browser ini, atau
-                                buat laporan publik lengkap dengan foto dan
-                                kontak.
+                                Tandai lokasi di peta bila kamu mengetahuinya,
+                                atau buat laporan publik tanpa pin. Foto dan
+                                kontak mengikuti formulir yang sama.
                             </p>
                         </div>
 
                         <div className={styles.ctaActions}>
-                            <Button as={Link} to="/new/pin" variant="light">
-                                Pasang pin
+                            <Button
+                                as={Link}
+                                to="/new?type=LOST"
+                                variant="light"
+                            >
+                                Buat laporan
                             </Button>
-                            <Button as={Link} to="/new" variant="red">
-                                Buat laporan publik
+                            <Button as={Link} to="/map" variant="red">
+                                Lihat peta
                             </Button>
                         </div>
                     </div>

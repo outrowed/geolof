@@ -13,8 +13,10 @@ const input: CreateReportInput = {
     categoryId: "11111111-1111-4111-8111-111111111111",
     categoryOther: null,
     description: "Deskripsi yang cukup panjang untuk lolos validasi.",
-    locationId: "22222222-2222-4222-8222-222222222222",
+    locationArea: "Gedung A Fasilkom UI",
     locationDetail: null,
+    latitude: null,
+    longitude: null,
     occurredAt: null,
     contact: { method: "EMAIL", value: "klien@example.com" },
 };

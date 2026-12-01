@@ -178,7 +178,9 @@ function publishReport(
 
     Promise.all([
         findCategoryById(body.categoryId),
-        findLocationById(body.locationId),
+        body.locationId
+            ? findLocationById(body.locationId)
+            : Promise.resolve(null),
     ])
         .then(async ([category, location]) => {
             if (!category) {
@@ -194,7 +196,7 @@ function publishReport(
                 return null;
             }
 
-            if (!location) {
+            if (body.locationId && !location) {
                 response
                     .status(404)
                     .json(
@@ -225,7 +227,7 @@ function publishReport(
                 });
             }
 
-            if (location.slug === "other" && !body.locationDetail) {
+            if (location?.slug === "other" && !body.locationDetail) {
                 issues.push({
                     field: "locationDetail",
                     message:

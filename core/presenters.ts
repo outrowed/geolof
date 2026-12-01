@@ -32,8 +32,14 @@ export function toReportSummary(
         reportType: report.reportType,
         itemName: report.itemName,
         category: toCategory(report.category),
-        location: toLocation(report.location),
+        location: report.location ? toLocation(report.location) : null,
+        locationArea:
+            report.locationArea ??
+            report.location?.name ??
+            "Lokasi tidak tersedia",
         locationDetail: report.locationDetail,
+        latitude: report.latitude,
+        longitude: report.longitude,
         imageUrl: report.imageUrl,
         createdAt: report.createdAt.toISOString(),
     };

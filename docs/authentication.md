@@ -50,7 +50,7 @@ When using `pnpm preview:serve` on `http://localhost:8080`, start the API with `
 
 ## Frontend
 
-`/account` shows the current session and provides **Masuk dengan SSO UI** and **Keluar dari Geolof**. `/new` requires a session before the public report form is rendered; the pin form remains browser-local and does not publish to the API.
+`/account` shows the current session and provides **Masuk dengan SSO UI** and **Keluar dari SSO UI**. `/new` requires a session before the unified public report form is rendered, including its optional map pin.
 
 ## Tests
 

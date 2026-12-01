@@ -115,6 +115,7 @@ async function seedReports(
                 categoryId: report.category.id,
                 categoryOther: report.categoryOther,
                 description: report.description,
+                locationArea: report.location.name,
                 locationId: report.location.id,
                 locationDetail: report.locationDetail,
                 occurredAt: report.occurredAt

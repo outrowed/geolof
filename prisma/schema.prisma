@@ -50,12 +50,15 @@ model Location {
 model Report {
     id             String      @id @default(uuid()) @db.Uuid
     ownerId        String?     @map("owner_id") @db.Uuid
+    latitude       Float?      @db.DoublePrecision
+    longitude      Float?      @db.DoublePrecision
     reportType     ReportType  @map("report_type")
     itemName       String      @map("item_name") @db.VarChar(100)
     categoryId     String      @map("category_id") @db.Uuid
     categoryOther  String?     @map("category_other") @db.VarChar(100)
     description    String      @db.Text
-    locationId     String      @map("location_id") @db.Uuid
+    locationArea   String?     @map("location_area") @db.VarChar(200)
+    locationId     String?     @map("location_id") @db.Uuid
     locationDetail String?     @map("location_detail") @db.VarChar(200)
     occurredAt     DateTime?   @map("occurred_at") @db.Timestamptz(6)
     imageUrl       String?     @map("image_url") @db.Text
@@ -63,11 +66,12 @@ model Report {
     createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
     updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
     category       Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-    location       Location    @relation(fields: [locationId], references: [id], onDelete: Restrict)
+    location       Location?   @relation(fields: [locationId], references: [id], onDelete: Restrict)
     contact        ReportContact?
     owner          User?       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
 
     @@index([ownerId], map: "reports_owner_id_idx")
+    @@index([latitude, longitude], map: "reports_coordinates_idx")
 
     @@index([createdAt(sort: Desc)], map: "reports_created_at_idx")
     @@index([reportType, createdAt(sort: Desc)], map: "reports_type_created_at_idx")

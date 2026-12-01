@@ -1,6 +1,6 @@
 import type { MapRef } from "react-map-gl/maplibre";
 import { campusBounds } from "./campus-places";
-import type { MapPoint } from "./pinned-reports";
+import type { MapPoint } from "./map-links";
 
 const campusFit = { padding: 32, maxZoom: 16 };
 // react-map-gl ignores initialViewState.bounds, so start from the campus center.

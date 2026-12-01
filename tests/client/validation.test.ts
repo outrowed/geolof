@@ -7,7 +7,7 @@ const valid: ReportFormValues = {
     title: "Ransel Eiger hitam",
     categorySlug: "bottle",
     categoryOther: "",
-    locationSlug: "fasilkom-library",
+    locationArea: "Gedung A Fasilkom UI",
     room: "Ruang 2.3",
     date: "2026-11-20",
     description: "Ransel Eiger hitam 30L dengan gantungan kunci beruang.",
@@ -49,12 +49,14 @@ describe("validateReportForm", () => {
 
     it("requires a category and a location", () => {
         const errors = validateReportForm(
-            { ...valid, categorySlug: "", locationSlug: "" },
+            { ...valid, categorySlug: "", locationArea: "" },
             "2026-11-25",
         );
 
         expect(errors.categorySlug).toBe("Silakan pilih kategori.");
-        expect(errors.locationSlug).toBe("Silakan pilih lokasi.");
+        expect(errors.locationArea).toBe(
+            "Silakan isi area lokasi (minimal 3 karakter).",
+        );
     });
 
     it("requires a missing date", () => {

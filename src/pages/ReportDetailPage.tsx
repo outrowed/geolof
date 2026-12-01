@@ -95,12 +95,12 @@ export function ReportDetailPage() {
 
     const info: Array<{ label: string; value: string }> = [
         { label: "Kategori", value: report.category.name },
-        { label: "Lokasi", value: report.location.name },
+        { label: "Area", value: report.locationArea },
     ];
 
     if (report.locationDetail) {
         info.push({
-            label: "Ruangan / titik",
+            label: "Detail ruangan / sublokasi",
             value: report.locationDetail,
         });
     }

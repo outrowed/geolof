@@ -34,7 +34,7 @@ export function SiteLayout({ fullBleed = false }: { fullBleed?: boolean }) {
                 >
                     <Button
                         as={Link}
-                        to="/new/pin"
+                        to="/new"
                         variant="red"
                         className={styles.report}
                     >

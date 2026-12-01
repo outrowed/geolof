@@ -1,9 +1,5 @@
 import { expect, it } from "vitest";
-import {
-    coordinates,
-    mapLink,
-    pointFromSearch,
-} from "../../src/lib/pinned-reports";
+import { coordinates, mapLink, pointFromSearch } from "../../src/lib/map-links";
 
 it("validates both coordinates, including zero and malformed or out-of-range inputs", () => {
     expect(coordinates("0", "0")).toEqual({ longitude: 0, latitude: 0 });

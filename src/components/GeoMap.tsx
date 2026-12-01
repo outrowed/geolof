@@ -1,6 +1,6 @@
 import { lazy, type ReactNode, Suspense } from "react";
 import type { MapProps, MapRef } from "react-map-gl/maplibre";
-import type { MapPoint } from "../lib/pinned-reports";
+import type { MapPoint } from "../lib/map-links";
 import { Notice } from "./Notice";
 
 export interface GeoMapProps {

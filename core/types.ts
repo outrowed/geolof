@@ -3,7 +3,7 @@ import type { Category, Location, Report, ReportContact } from "@prisma/client";
 /** A report row with its reference relations loaded. */
 export type ReportWithRelations = Report & {
     category: Category;
-    location: Location;
+    location: Location | null;
 };
 
 /** A report row with every relation the detail view needs. */
@@ -33,8 +33,11 @@ export interface ReportSummaryView {
     reportType: Report["reportType"];
     itemName: string;
     category: CategoryView;
-    location: LocationView;
+    location: LocationView | null;
+    locationArea: string;
     locationDetail: string | null;
+    latitude: number | null;
+    longitude: number | null;
     imageUrl: string | null;
     createdAt: string;
 }

@@ -46,7 +46,7 @@ export function ReportCard({ report }: ReportCardProps) {
 
                 <div className={styles.meta}>
                     <span>
-                        {report.location.name}
+                        {report.locationArea}
                         {report.locationDetail
                             ? ` · ${report.locationDetail}`
                             : ""}

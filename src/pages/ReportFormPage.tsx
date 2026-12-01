@@ -1,24 +1,29 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { type MapRef, Marker } from "react-map-gl/maplibre";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
+import { CampusNavigation } from "../components/CampusNavigation";
 import { Container } from "../components/Container";
 import { Input, Select, Textarea } from "../components/Control";
 import { Field, FieldErrors } from "../components/Field";
+import { GeoMap } from "../components/GeoMap";
 import layout from "../components/Layout.module.css";
 import { Notice } from "../components/Notice";
 import { ReportTypeField } from "../components/ReportTypeField";
 import surface from "../components/Surface.module.css";
-import type { CategoryView, LocationView } from "../lib/api";
+import type { CategoryView } from "../lib/api";
 import {
     ApiError,
     createReport,
     fetchCategories,
-    fetchLocations,
     ssoLoginHref,
 } from "../lib/api";
+import { inCampusView } from "../lib/campus-places";
 import { toE164 } from "../lib/contact";
 import { todayIso } from "../lib/dates";
+import { coordinates } from "../lib/map-links";
+import { mapHome, showLandmark } from "../lib/map-settings";
 import { CONTACT_METHODS, contactOf } from "../lib/options";
 import { useAccount } from "../lib/use-account";
 import type { ReportFormErrors, ReportFormValues } from "../lib/validation";
@@ -37,7 +42,7 @@ const emptyForm: ReportFormValues = {
     title: "",
     categorySlug: "",
     categoryOther: "",
-    locationSlug: "",
+    locationArea: "",
     room: "",
     date: "",
     description: "",
@@ -110,9 +115,12 @@ function ReportForm() {
     const [submitting, setSubmitting] = useState(false);
     const [photo, setPhoto] = useState<File | null>(null);
     const [photoIssue, setPhotoIssue] = useState<string | null>(null);
+    const [map, setMap] = useState<MapRef | null>(null);
+    const [latitude, setLatitude] = useState("");
+    const [longitude, setLongitude] = useState("");
+    const [coordinateIssue, setCoordinateIssue] = useState("");
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [categories, setCategories] = useState<CategoryView[]>([]);
-    const [locations, setLocations] = useState<LocationView[]>([]);
     const formRef = useRef<HTMLFormElement>(null);
 
     /* Object URLs stay alive until revoked, so the preview gets one that lives
@@ -167,35 +175,27 @@ function ReportForm() {
     useEffect(() => {
         const controller = new AbortController();
 
-        Promise.all([
-            fetchCategories(controller.signal),
-            fetchLocations(controller.signal),
-        ])
-            .then(([nextCategories, nextLocations]) => {
+        fetchCategories(controller.signal)
+            .then((nextCategories) => {
                 setCategories(nextCategories);
-                setLocations(nextLocations);
             })
             .catch(() => {
                 setServerError(
-                    "Gagal memuat pilihan kategori dan lokasi. Muat ulang halaman.",
+                    "Gagal memuat pilihan kategori. Muat ulang halaman.",
                 );
             });
 
         return () => controller.abort();
     }, []);
 
-    // Custom category/location names apply only to the "other" rows.
+    // Custom category names apply only to the "other" row.
     const selectedCategory = useMemo(
         () => categories.find((item) => item.slug === form.categorySlug),
         [categories, form.categorySlug],
     );
-    const selectedLocation = useMemo(
-        () => locations.find((item) => item.slug === form.locationSlug),
-        [locations, form.locationSlug],
-    );
     const isOtherCategory = selectedCategory?.slug === "other";
-    const isOtherLocation = selectedLocation?.slug === "other";
     const contact = contactOf(form.contactMethod);
+    const coordinatePoint = coordinates(longitude, latitude);
 
     function update(name: keyof ReportFormValues, value: string) {
         setForm((current) => ({ ...current, [name]: value }));
@@ -250,12 +250,21 @@ function ReportForm() {
             return;
         }
 
-        if (!selectedCategory || !selectedLocation) {
-            setServerError("Silakan pilih kategori dan lokasi.");
+        if (!selectedCategory) {
+            setServerError("Silakan pilih kategori.");
 
             return;
         }
 
+        if ((latitude.trim() || longitude.trim()) && !coordinatePoint) {
+            setCoordinateIssue(
+                "Isi pasangan lintang dan bujur yang valid, atau kosongkan keduanya.",
+            );
+
+            return;
+        }
+
+        setCoordinateIssue("");
         const issue = photoError(photo);
 
         if (issue) {
@@ -276,8 +285,10 @@ function ReportForm() {
                         ? form.categoryOther.trim()
                         : null,
                     description: form.description.trim(),
-                    locationId: selectedLocation.id,
+                    locationArea: form.locationArea.trim(),
                     locationDetail: form.room.trim() || null,
+                    latitude: coordinatePoint?.latitude ?? null,
+                    longitude: coordinatePoint?.longitude ?? null,
                     occurredAt: form.date
                         ? new Date(form.date).toISOString()
                         : null,
@@ -366,59 +377,48 @@ function ReportForm() {
                         />
                     </Field>
 
-                    <div className={styles.row}>
-                        <Field
-                            label="Kategori"
-                            name="categorySlug"
-                            required
-                            error={errors.categorySlug}
-                        >
-                            <Select
-                                id="categorySlug"
-                                name="categorySlug"
-                                value={form.categorySlug}
-                                onChange={(event) =>
-                                    update("categorySlug", event.target.value)
-                                }
-                            >
-                                <option value="">Pilih kategori</option>
-                                {categories.map((category) => (
-                                    <option
-                                        key={category.id}
-                                        value={category.slug}
-                                    >
-                                        {category.name}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
+                    <Field
+                        label="Area lokasi"
+                        name="locationArea"
+                        required
+                        hint="Gedung, fakultas, jalan, atau area umum."
+                        error={errors.locationArea}
+                    >
+                        <Input
+                            id="locationArea"
+                            name="locationArea"
+                            type="text"
+                            maxLength={200}
+                            value={form.locationArea}
+                            placeholder="mis. Gedung A Fasilkom UI"
+                            onChange={(event) =>
+                                update("locationArea", event.target.value)
+                            }
+                        />
+                    </Field>
 
-                        <Field
-                            label="Lokasi"
-                            name="locationSlug"
-                            required
-                            error={errors.locationSlug}
+                    <Field
+                        label="Kategori"
+                        name="categorySlug"
+                        required
+                        error={errors.categorySlug}
+                    >
+                        <Select
+                            id="categorySlug"
+                            name="categorySlug"
+                            value={form.categorySlug}
+                            onChange={(event) =>
+                                update("categorySlug", event.target.value)
+                            }
                         >
-                            <Select
-                                id="locationSlug"
-                                name="locationSlug"
-                                value={form.locationSlug}
-                                onChange={(event) =>
-                                    update("locationSlug", event.target.value)
-                                }
-                            >
-                                <option value="">Pilih lokasi</option>
-                                {locations.map((location) => (
-                                    <option
-                                        key={location.id}
-                                        value={location.slug}
-                                    >
-                                        {location.name}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                    </div>
+                            <option value="">Pilih kategori</option>
+                            {categories.map((category) => (
+                                <option key={category.id} value={category.slug}>
+                                    {category.name}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
 
                     {isOtherCategory ? (
                         <Field
@@ -442,14 +442,9 @@ function ReportForm() {
                     ) : null}
 
                     <Field
-                        label={
-                            isOtherLocation
-                                ? "Nama lokasi"
-                                : "Ruangan atau titik spesifik"
-                        }
+                        label="Detail ruangan / sublokasi"
                         name="room"
-                        required={isOtherLocation}
-                        optionalLabel={isOtherLocation ? undefined : "opsional"}
+                        optionalLabel="opsional"
                         error={errors.room}
                     >
                         <Input
@@ -459,15 +454,108 @@ function ReportForm() {
                             maxLength={200}
                             value={form.room}
                             placeholder={
-                                isOtherLocation
-                                    ? "mis. Kantin Fakultas Teknik, dekat pintu timur"
-                                    : "mis. Ruang 2.3, koridor lantai 2"
+                                "mis. Ruang 2.3, kantin, taman, lantai 2, dekat lift"
                             }
                             onChange={(event) =>
                                 update("room", event.target.value)
                             }
                         />
                     </Field>
+
+                    <fieldset className={`${surface.surface} ${styles.mapBox}`}>
+                        <legend>Pin lokasi di peta</legend>
+                        <p className={styles.hint}>
+                            Opsional. Pilih titik terakhir barang terlihat;
+                            laporan tanpa pin tetap dapat dikirim.
+                        </p>
+                        <CampusNavigation
+                            disabled={!map}
+                            onPlace={(next) => {
+                                if (map) showLandmark(map, next);
+                            }}
+                        />
+                        <div className={styles.mapPicker}>
+                            <GeoMap
+                                initialView={mapHome}
+                                embedded
+                                onReady={setMap}
+                                onPick={(next) => {
+                                    setLatitude(next.latitude.toFixed(6));
+                                    setLongitude(next.longitude.toFixed(6));
+                                    setCoordinateIssue("");
+                                }}
+                            >
+                                {coordinatePoint ? (
+                                    <Marker
+                                        longitude={coordinatePoint.longitude}
+                                        latitude={coordinatePoint.latitude}
+                                    />
+                                ) : null}
+                            </GeoMap>
+                        </div>
+                        <div className={styles.row}>
+                            <Field
+                                label="Lintang"
+                                name="latitude"
+                                optionalLabel="opsional"
+                                error={
+                                    coordinateIssue
+                                        ? coordinateIssue
+                                        : undefined
+                                }
+                            >
+                                <Input
+                                    id="latitude"
+                                    name="latitude"
+                                    inputMode="decimal"
+                                    value={latitude}
+                                    onChange={(event) =>
+                                        setLatitude(event.target.value)
+                                    }
+                                />
+                            </Field>
+                            <Field
+                                label="Bujur"
+                                name="longitude"
+                                optionalLabel="opsional"
+                            >
+                                <Input
+                                    id="longitude"
+                                    name="longitude"
+                                    inputMode="decimal"
+                                    value={longitude}
+                                    onChange={(event) =>
+                                        setLongitude(event.target.value)
+                                    }
+                                />
+                            </Field>
+                        </div>
+                        {coordinatePoint ? (
+                            <>
+                                <p className={styles.hint}>
+                                    Titik lokasi dipilih pada peta kampus.
+                                </p>
+                                {!inCampusView(coordinatePoint) ? (
+                                    <Notice>
+                                        Pin berada di luar tampilan kampus.
+                                        Periksa kembali lokasinya.
+                                    </Notice>
+                                ) : null}
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                        setLatitude("");
+                                        setLongitude("");
+                                        setCoordinateIssue("");
+                                    }}
+                                >
+                                    Hapus pin
+                                </Button>
+                            </>
+                        ) : null}
+                    </fieldset>
 
                     <Field
                         label={dateLabel}
