@@ -21,6 +21,7 @@
 }
 
 .picker {
+    margin-block-start: var(--space-2);
     height: clamp(15rem, 48svh, 26rem);
     overflow: hidden;
     border-radius: var(--radius-control);

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { type MapRef, Marker } from "react-map-gl/maplibre";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
+import { CampusNavigation } from "../components/CampusNavigation";
 import { GeoMap } from "../components/GeoMap";
 import surface from "../components/Surface.module.css";
-import { mapHome } from "../lib/map-settings";
+import { campusName } from "../lib/campus-places";
+import { mapHome, showCampus, showLandmark } from "../lib/map-settings";
 import {
     mapLink,
     osmLink,
@@ -22,7 +24,7 @@ export function MapPage() {
     const [selected, setSelected] = useState<PinnedReport | null>(
         () => reports.find((report) => report.id === reportId) ?? null,
     );
-    const ref = useRef<MapRef | null>(null);
+    const [map, setMap] = useState<MapRef | null>(null);
     const lastButton = useRef<HTMLButtonElement | null>(null);
     const active = selected ?? linked;
     const initialView = linked ? { ...linked, zoom: 17 } : mapHome;
@@ -37,9 +39,7 @@ export function MapPage() {
                 <GeoMap
                     key={params.toString()}
                     initialView={initialView}
-                    onReady={(map) => {
-                        ref.current = map;
-                    }}
+                    onReady={setMap}
                 >
                     {reports.map((report) => (
                         <Marker
@@ -77,6 +77,7 @@ export function MapPage() {
             </div>
             <section className={`${surface.surface} ${styles.panel}`}>
                 <h1>Peta barang hilang</h1>
+                <p>{campusName}</p>
                 <p>{reports.length} laporan tersimpan di browser ini.</p>
                 <div className={styles.actions}>
                     <Button as={Link} to="/reports" size="sm" variant="ghost">
@@ -85,16 +86,20 @@ export function MapPage() {
                     <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() =>
-                            ref.current?.jumpTo({
-                                center: [mapHome.longitude, mapHome.latitude],
-                                zoom: mapHome.zoom,
-                            })
-                        }
+                        disabled={!map}
+                        onClick={() => {
+                            if (map) showCampus(map);
+                        }}
                     >
-                        Atur ulang peta
+                        Kembali ke kampus
                     </Button>
                 </div>
+                <CampusNavigation
+                    disabled={!map}
+                    onPlace={(point) => {
+                        if (map) showLandmark(map, point);
+                    }}
+                />
             </section>
             {active ? (
                 <section

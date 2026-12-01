@@ -1,14 +1,10 @@
 import { lazy, type ReactNode, Suspense } from "react";
-import type { MapRef } from "react-map-gl/maplibre";
+import type { MapProps, MapRef } from "react-map-gl/maplibre";
 import type { MapPoint } from "../lib/pinned-reports";
 import { Notice } from "./Notice";
 
-export interface MapView extends MapPoint {
-    zoom: number;
-}
-
 export interface GeoMapProps {
-    initialView: MapView;
+    initialView: NonNullable<MapProps["initialViewState"]>;
     onReady?: (map: MapRef | null) => void;
     onPick?: (point: MapPoint) => void;
     children?: ReactNode;

@@ -1,14 +1,16 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Marker } from "react-map-gl/maplibre";
+import { type MapRef, Marker } from "react-map-gl/maplibre";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../components/Button";
+import { CampusNavigation } from "../components/CampusNavigation";
 import { Container } from "../components/Container";
 import { Input, Textarea } from "../components/Control";
 import { Field } from "../components/Field";
 import { GeoMap } from "../components/GeoMap";
 import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
-import { mapHome } from "../lib/map-settings";
+import { campusName, inCampusView } from "../lib/campus-places";
+import { mapHome, showLandmark } from "../lib/map-settings";
 import {
     coordinates,
     mapLink,
@@ -20,6 +22,7 @@ import styles from "./PinnedReportPage.module.css";
 
 export function PinnedReportPage() {
     const navigate = useNavigate();
+    const [map, setMap] = useState<MapRef | null>(null);
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [lng, setLng] = useState("");
@@ -95,12 +98,20 @@ export function PinnedReportPage() {
                     >
                         <legend>Lokasi terakhir</legend>
                         <p>
-                            Pilih titik pada peta atau ketik koordinat desimal.
+                            Mulai dari {campusName}. Pilih titik pada peta atau
+                            ketik koordinat desimal.
                         </p>
+                        <CampusNavigation
+                            disabled={!map}
+                            onPlace={(next) => {
+                                if (map) showLandmark(map, next);
+                            }}
+                        />
                         <div className={styles.picker}>
                             <GeoMap
                                 initialView={mapHome}
                                 embedded
+                                onReady={setMap}
                                 onPick={(next) => {
                                     setLng(next.longitude.toFixed(6));
                                     setLat(next.latitude.toFixed(6));
@@ -152,6 +163,12 @@ export function PinnedReportPage() {
                                 />
                             </Field>
                         </div>
+                        {point && !inCampusView(point) ? (
+                            <Notice>
+                                Pin berada di luar tampilan kampus. Periksa
+                                kembali lokasinya sebelum menyimpan.
+                            </Notice>
+                        ) : null}
                     </fieldset>
                     {storageError ? (
                         <Notice role="alert" tone="danger">
