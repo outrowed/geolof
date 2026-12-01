@@ -81,6 +81,9 @@
     --motion-fast: 150ms ease;
     --focus-width: 2px;
     --focus-offset: 3px;
+    --site-nav-clearance: var(--space-16);
+    --site-action-clearance: var(--space-20);
+    --layer-site-chrome: 5;
     --layer-notification: 10;
 
     --gradient-hero:

@@ -43,7 +43,7 @@ const initialFilters: Filters = {
 
 const PAGE_SIZE = 12;
 
-export function ReportListPage() {
+export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
     const [reports, setReports] = useState<ReportSummary[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [page, setPage] = useState(1);
@@ -101,7 +101,7 @@ export function ReportListPage() {
                 const result = await fetchReports(
                     {
                         q: filters.q,
-                        type: filters.type,
+                        type: lostOnly ? "LOST" : filters.type,
                         category: filters.category,
                         location: filters.location,
                         page,
@@ -126,7 +126,7 @@ export function ReportListPage() {
                 setStatus("error");
             }
         },
-        [filters, page],
+        [filters, page, lostOnly],
     );
 
     useEffect(() => {
@@ -177,31 +177,16 @@ export function ReportListPage() {
                 <Container>
                     <div className={styles.heroInner}>
                         <div>
-                            <Link to="/" className={styles.brand}>
-                                Geolof
-                            </Link>
-                            <h1>Lost and Found</h1>
+                            <h1>
+                                {lostOnly
+                                    ? "Daftar barang hilang"
+                                    : "Semua laporan"}
+                            </h1>
                             <p className={styles.heroSub}>
-                                Telusuri laporan publik dari lingkungan
-                                Fasilkom, atau buat laporanmu sendiri agar
-                                barang kembali ke pemiliknya.
+                                {lostOnly
+                                    ? "Telusuri barang yang dilaporkan hilang di Fasilkom UI."
+                                    : "Telusuri laporan barang hilang dan temuan di Fasilkom UI."}
                             </p>
-                            <div className={styles.heroActions}>
-                                <Button
-                                    as={Link}
-                                    to="/new?type=LOST"
-                                    variant="red"
-                                >
-                                    Saya kehilangan barang
-                                </Button>
-                                <Button
-                                    as={Link}
-                                    to="/new?type=FOUND"
-                                    variant="light"
-                                >
-                                    Saya menemukan barang
-                                </Button>
-                            </div>
                         </div>
 
                         <ul className={styles.stats}>
@@ -228,7 +213,7 @@ export function ReportListPage() {
 
             <Container>
                 <form
-                    className={`${surface.surface} ${styles.filters}`}
+                    className={`${surface.surface} ${styles.filters}${lostOnly ? ` ${styles.lostFilters}` : ""}`}
                     autoComplete="off"
                     onSubmit={(event) => event.preventDefault()}
                 >
@@ -246,22 +231,24 @@ export function ReportListPage() {
                         />
                     </Field>
 
-                    <Field name="filter-type" label="Jenis laporan">
-                        <Select
-                            id="filter-type"
-                            value={filters.type}
-                            onChange={(event) =>
-                                updateFilter("type", event.target.value)
-                            }
-                        >
-                            <option value="">Semua jenis</option>
-                            {REPORT_TYPES.map((type) => (
-                                <option key={type.value} value={type.value}>
-                                    {type.label}
-                                </option>
-                            ))}
-                        </Select>
-                    </Field>
+                    {!lostOnly ? (
+                        <Field name="filter-type" label="Jenis laporan">
+                            <Select
+                                id="filter-type"
+                                value={filters.type}
+                                onChange={(event) =>
+                                    updateFilter("type", event.target.value)
+                                }
+                            >
+                                <option value="">Semua jenis</option>
+                                {REPORT_TYPES.map((type) => (
+                                    <option key={type.value} value={type.value}>
+                                        {type.label}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    ) : null}
 
                     <Field name="filter-category" label="Kategori">
                         <Select

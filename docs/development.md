@@ -84,8 +84,9 @@ Frontend adalah aplikasi React yang memanggil API sungguhan; tidak ada lagi peny
 
 | Halaman | Route | Sumber data |
 | --- | --- | --- |
-| Beranda | `/` | Statis |
-| Daftar laporan | `/reports` | `GET /reports` dengan pencarian, filter, dan pagination |
+| Peta | `/` | Gambar sementara dan penanda contoh; belum memakai GPS |
+| Tentang | `/about` | Statis |
+| Daftar barang hilang | `/reports` | `GET /reports?type=LOST` dengan pencarian, filter kategori/lokasi, dan pagination |
 | Detail laporan | `/report/:id` | `GET /reports/:id` |
 | Buat laporan | `/new` | `POST /reports` |
 | Design system | `/design` | Katalog komponen; hanya di server dev |

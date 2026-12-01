@@ -67,7 +67,7 @@ export function DesignSystemPage() {
     return (
         <Container>
             <Link to="/" className={layout.backLink}>
-                ← Beranda
+                ← Peta
             </Link>
             <header className={styles.header}>
                 <p>Referensi pengembangan</p>

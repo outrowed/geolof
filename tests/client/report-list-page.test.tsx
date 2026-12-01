@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../src/App";
 
 /* The retry control re-issues the request rather than changing state, so this
  * suite asserts the request count instead of the rendered status alone: a
@@ -45,13 +52,44 @@ function renderPage() {
     );
 }
 
-describe("ReportListPage retry", () => {
+describe("ReportListPage", () => {
     beforeEach(() => {
         fetchReports.mockReset();
     });
 
     afterEach(() => {
         cleanup();
+    });
+
+    it("keeps the lost-only route and its filters scoped to lost items", async () => {
+        fetchReports.mockResolvedValue(emptyPage);
+        render(
+            <MemoryRouter initialEntries={["/reports"]}>
+                <App />
+            </MemoryRouter>,
+        );
+        expect(
+            await screen.findByRole("heading", {
+                name: "Daftar barang hilang",
+            }),
+        ).toBeTruthy();
+        expect(screen.queryByLabelText("Jenis laporan")).toBeNull();
+        fireEvent.change(screen.getByRole("searchbox"), {
+            target: { value: "tas" },
+        });
+        await waitFor(() =>
+            expect(fetchReports).toHaveBeenLastCalledWith(
+                expect.objectContaining({ type: "LOST", q: "tas" }),
+                expect.anything(),
+            ),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Atur ulang" }));
+        await waitFor(() =>
+            expect(fetchReports).toHaveBeenLastCalledWith(
+                expect.objectContaining({ type: "LOST", q: "" }),
+                expect.anything(),
+            ),
+        );
     });
 
     it("re-issues the request when the failure is retried", async () => {
