@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type MapRef, Marker } from "react-map-gl/maplibre";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { GeoMap } from "../components/GeoMap";
 import { MapCategoryIcon } from "../components/MapCategoryIcon";
 import { MapContextMenu } from "../components/MapContextMenu";
-import type { ScreenPoint } from "../components/MapOverlay";
+import { MapOverlay, type ScreenPoint } from "../components/MapOverlay";
 import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
 import type { ReportSummary } from "../lib/api";
@@ -31,7 +31,9 @@ export function MapPage() {
     const [status, setStatus] = useState<"loading" | "ready" | "error">(
         "loading",
     );
-    const [request, setRequest] = useState(() => new AbortController());
+    const requestRef = useRef<AbortController | null>(null);
+    const mapElement = useRef<HTMLDivElement>(null);
+    const [anchor, setAnchor] = useState<ScreenPoint | null>(null);
     const [map, setMap] = useState<MapRef | null>(null);
     const [menu, setMenu] = useState<{
         point: MapPoint;
@@ -56,7 +58,10 @@ export function MapPage() {
         document.title = "Peta · Geolof";
     }, []);
 
-    useEffect(() => {
+    const load = useCallback(() => {
+        requestRef.current?.abort();
+        const request = new AbortController();
+        requestRef.current = request;
         setStatus("loading");
 
         fetchMapReports(request.signal)
@@ -68,9 +73,68 @@ export function MapPage() {
             .catch(() => {
                 if (!request.signal.aborted) setStatus("error");
             });
+    }, []);
 
-        return () => request.abort();
-    }, [request]);
+    useEffect(() => {
+        load();
+        return () => requestRef.current?.abort();
+    }, [load]);
+
+    const details = active ? (
+        <>
+            <h2 id="selected-location">
+                {selected?.itemName ?? "Lokasi dari tautan"}
+            </h2>
+            {selected ? (
+                <>
+                    <p>
+                        {selected.locationArea}
+                        {selected.locationDetail
+                            ? ` · ${selected.locationDetail}`
+                            : ""}
+                    </p>
+                    <p>
+                        {reportTypeLabel(selected.reportType)} ·{" "}
+                        {formatDate(selected.createdAt)}
+                    </p>
+                </>
+            ) : null}
+            <p>
+                {active.latitude.toFixed(6)}, {active.longitude.toFixed(6)}
+            </p>
+            <div className={styles.actions}>
+                {selected ? (
+                    <Button
+                        as={Link}
+                        to={`/report/${encodeURIComponent(selected.id)}`}
+                        size="sm"
+                        variant="blue"
+                    >
+                        Lihat laporan
+                    </Button>
+                ) : null}
+                <Button
+                    as="a"
+                    href={osmLink(active)}
+                    size="sm"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Buka di OpenStreetMap
+                </Button>
+            </div>
+            <label className={styles.share}>
+                Tautan lokasi (bukan isi laporan)
+                <input
+                    readOnly
+                    value={
+                        new URL(mapLink(active), window.location.origin).href
+                    }
+                    onFocus={(event) => event.currentTarget.select()}
+                />
+            </label>
+        </>
+    ) : null;
 
     useEffect(() => {
         if (!map) return;
@@ -97,12 +161,17 @@ export function MapPage() {
     }, [map]);
 
     return (
-        <div className={styles.map}>
+        <div className={styles.map} ref={mapElement}>
             <div className={styles.viewer}>
                 <GeoMap
                     key={params.toString()}
                     initialView={initialView}
                     onReady={setMap}
+                    onMoveStart={() => {
+                        setSelectedId(null);
+                        setAnchor(null);
+                        setMenu(null);
+                    }}
                     onContextPick={(point, anchor) => {
                         setSelectedId(null);
                         setMenu({ point, anchor });
@@ -137,6 +206,19 @@ export function MapPage() {
                                     data-type={report.reportType}
                                     aria-pressed={selected?.id === report.id}
                                     onClick={(event) => {
+                                        const pin =
+                                            event.currentTarget.getBoundingClientRect();
+                                        const viewport =
+                                            mapElement.current?.getBoundingClientRect();
+                                        if (!viewport) return;
+                                        setMenu(null);
+                                        setAnchor({
+                                            x:
+                                                pin.left +
+                                                pin.width / 2 -
+                                                viewport.left,
+                                            y: pin.top - viewport.top,
+                                        });
                                         lastButton.current =
                                             event.currentTarget;
                                         setSelectedId(report.id);
@@ -192,11 +274,7 @@ export function MapPage() {
                         Kembali ke kampus
                     </Button>
                     {status === "error" ? (
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setRequest(new AbortController())}
-                        >
+                        <Button size="sm" variant="ghost" onClick={load}>
                             Coba lagi
                         </Button>
                     ) : null}
@@ -217,76 +295,37 @@ export function MapPage() {
                 />
             ) : null}
             {active && !menu ? (
-                <section
-                    className={`${surface.surface} ${styles.details}`}
-                    aria-labelledby="selected-location"
-                >
-                    <h2 id="selected-location">
-                        {selected?.itemName ?? "Lokasi dari tautan"}
-                    </h2>
-                    {selected ? (
-                        <>
-                            <p>
-                                {selected.locationArea}
-                                {selected.locationDetail
-                                    ? ` · ${selected.locationDetail}`
-                                    : ""}
-                            </p>
-                            <p>
-                                {reportTypeLabel(selected.reportType)} ·{" "}
-                                {formatDate(selected.createdAt)}
-                            </p>
-                        </>
-                    ) : null}
-                    <p>
-                        {active.latitude.toFixed(6)},{" "}
-                        {active.longitude.toFixed(6)}
-                    </p>
-                    <div className={styles.actions}>
-                        {selected ? (
-                            <Button
-                                as={Link}
-                                to={`/report/${encodeURIComponent(selected.id)}`}
-                                size="sm"
-                                variant="blue"
-                            >
-                                Lihat laporan
-                            </Button>
-                        ) : null}
+                selected && anchor ? (
+                    <MapOverlay
+                        anchor={anchor}
+                        label={selected.itemName}
+                        onDismiss={(restoreFocus) => {
+                            setSelectedId(null);
+                            setAnchor(null);
+                            if (restoreFocus) lastButton.current?.focus();
+                        }}
+                    >
+                        <div className={styles.popupContent}>{details}</div>
                         <Button
-                            as="a"
-                            href={osmLink(active)}
+                            variant="ghost"
                             size="sm"
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            onClick={() => {
+                                setSelectedId(null);
+                                setAnchor(null);
+                                lastButton.current?.focus();
+                            }}
                         >
-                            Buka di OpenStreetMap
+                            Tutup
                         </Button>
-                        {selected && !linked ? (
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                    setSelectedId(null);
-                                    lastButton.current?.focus();
-                                }}
-                            >
-                                Tutup
-                            </Button>
-                        ) : null}
-                    </div>
-                    <label className={styles.share}>
-                        Tautan lokasi (bukan isi laporan)
-                        <input
-                            readOnly
-                            value={
-                                new URL(mapLink(active), window.location.origin)
-                                    .href
-                            }
-                            onFocus={(event) => event.currentTarget.select()}
-                        />
-                    </label>
-                </section>
+                    </MapOverlay>
+                ) : (
+                    <section
+                        className={`${surface.surface} ${styles.details}`}
+                        aria-labelledby="selected-location"
+                    >
+                        {details}
+                    </section>
+                )
             ) : null}
         </div>
     );

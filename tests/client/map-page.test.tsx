@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
+import { placeOverlay } from "../../src/components/MapOverlay";
 import { mapLink } from "../../src/lib/map-links";
 
 const report = {
@@ -264,4 +265,37 @@ it("offers a prefilled lost report where the visitor right-clicks", async () => 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Aksi peta" })).toBeNull();
     expect(screen.queryByTestId("map-marker")).toBeNull();
+});
+
+it("dismisses a report popup on outside click or Escape and returns keyboard focus", async () => {
+    stubMapApi(reportPage);
+    renderPath("/map");
+    const marker = await screen.findByRole("button", {
+        name: "Pin: Dompet ungu",
+    });
+    fireEvent.click(marker);
+    const getPopup = () =>
+        screen.queryByRole("dialog", { name: "Dompet ungu" });
+    expect(getPopup()).toBeTruthy();
+    fireEvent.pointerDown(
+        screen.getByRole("heading", { name: "Peta barang hilang" }),
+    );
+    expect(getPopup()).toBeNull();
+    fireEvent.click(marker);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(getPopup()).toBeNull();
+    expect(document.activeElement).toBe(marker);
+});
+
+it("keeps popup panels inside narrow map edges", () => {
+    const panel = { width: 280, height: 150 };
+    const bounds = { width: 320, height: 480 };
+    expect(placeOverlay({ x: 2, y: 2 }, panel, bounds)).toEqual({
+        left: 12,
+        top: 12,
+    });
+    expect(placeOverlay({ x: 319, y: 477 }, panel, bounds)).toEqual({
+        left: 28,
+        top: 317,
+    });
 });

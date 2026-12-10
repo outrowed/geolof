@@ -7,6 +7,7 @@ import { Notice } from "./Notice";
 export interface GeoMapProps {
     initialView: NonNullable<MapProps["initialViewState"]>;
     onReady?: (map: MapRef | null) => void;
+    onMoveStart?: () => void;
     onPick?: (point: MapPoint) => void;
     onContextPick?: (point: MapPoint, anchor: ScreenPoint) => void;
     children?: ReactNode;

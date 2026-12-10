@@ -16,6 +16,7 @@ const styleUrl = "https://tiles.openfreemap.org/styles/liberty";
 export default function OpenFreeMap({
     initialView,
     onReady,
+    onMoveStart,
     onPick,
     onContextPick,
     children,
@@ -65,6 +66,7 @@ export default function OpenFreeMap({
                             setPhase("failed");
                         }
                     }}
+                    onMoveStart={onMoveStart}
                     onContextMenu={
                         onContextPick
                             ? ({ lngLat, point, originalEvent }) => {
