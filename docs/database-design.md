@@ -7,7 +7,7 @@ Dokumen ini mendeskripsikan desain database PostgreSQL untuk Lost and Found Webs
 - Akun memakai SSO UI sebagai identitas utama. Tabel `users`, `external_identities`, dan `sessions` menyimpan akun internal, tautan identitas eksternal, dan sesi yang dapat dicabut.
 - Setiap laporan memiliki tepat satu kontak publik yang dipilih pelapor. Aplikasi tidak menyimpan metode kontak tambahan yang tidak dipilih untuk ditampilkan.
 - Status laporan memakai enum `report_status` (`ACTIVE`, `COMPLETED`, `RETRACTED`). Alasan penarikan privat disimpan hanya untuk ditampilkan pada endpoint manage terautentikasi.
-- Setiap laporan dapat memiliki nol atau satu foto. File gambar disimpan di Cloudinary, sedangkan PostgreSQL hanya menyimpan referensinya.
+- Setiap laporan dapat memiliki nol atau satu foto. Foto baru disimpan di filesystem backend; PostgreSQL hanya menyimpan referensinya.
 - Kategori disimpan sebagai tabel referensi. Area lokasi disimpan sebagai teks bebas pada `reports.location_area` (misalnya gedung, fakultas, atau jalan); detail ruangan/sublokasi opsional disimpan di `reports.location_detail`. Tabel `locations` dipertahankan untuk laporan lama dan filter legacy.
 - Nama tabel menggunakan bentuk jamak `snake_case`; nama kolom juga memakai `snake_case`. Prisma dapat memetakan nama model dan field `camelCase` memakai `@@map` dan `@map`.
 - Primary key memakai UUID. Prisma akan menghasilkan UUID melalui `@default(uuid())`; di PostgreSQL kolomnya menggunakan tipe `uuid`.
@@ -20,7 +20,7 @@ Dokumen ini mendeskripsikan desain database PostgreSQL untuk Lost and Found Webs
 - Satu `user` dapat memiliki banyak `reports`, tetapi laporan lama boleh tidak memiliki pemilik. Laporan baru yang dibuat melalui API mengambil `owner_id` dari sesi, bukan dari body request.
 - `latitude` dan `longitude` adalah pasangan opsional pada `reports`. Keduanya harus `NULL` atau sama-sama terisi dalam rentang yang valid; tidak ada tabel laporan terpisah untuk laporan peta.
 - Satu `report` wajib memiliki tepat satu `report_contact`. Constraint unik pada `report_contacts.report_id` memastikan satu laporan tidak bisa memiliki lebih dari satu kontak publik.
-- Foto bukan entity terpisah karena kebutuhan hanya mengizinkan satu foto opsional per laporan. Referensi Cloudinary disimpan langsung pada `reports`.
+- Foto bukan entity terpisah karena kebutuhan hanya mengizinkan satu foto opsional per laporan. Kunci file lokal atau referensi eksternal lama disimpan langsung pada `reports`.
 
 ## Enum PostgreSQL
 
@@ -83,8 +83,9 @@ Tabel utama untuk laporan barang hilang atau ditemukan. Tabel ini tidak menyimpa
 | `latitude` | `double precision` | Ya | -90 sampai 90 jika terisi | Lintang titik laporan pada peta. Harus berpasangan dengan `longitude`. |
 | `longitude` | `double precision` | Ya | -180 sampai 180 jika terisi | Bujur titik laporan pada peta. Harus berpasangan dengan `latitude`. |
 | `occurred_at` | `timestamptz` | Ya | - | Perkiraan waktu barang hilang atau ditemukan. |
-| `image_url` | `text` | Ya | - | URL HTTPS foto dari Cloudinary. `NULL` bila tidak ada foto. |
-| `image_public_id` | `varchar(255)` | Ya | Unique | Public ID Cloudinary untuk pengelolaan aset internal; tidak dikirim ke API publik. |
+| `image_key` | `varchar(41)` | Ya | Unique | Nama file lokal (UUID dan ekstensi tervalidasi). |
+| `image_url` | `text` | Ya | - | URL eksternal untuk foto lama; `NULL` untuk foto lokal. |
+| `image_public_id` | `varchar(255)` | Ya | Unique | ID aset eksternal lama; tidak dikirim ke API publik. |
 | `created_at` | `timestamptz` | Tidak | Default `now()` | Waktu laporan dibuat. |
 | `updated_at` | `timestamptz` | Tidak | Diperbarui Prisma dengan `@updatedAt` | Waktu laporan terakhir diubah. |
 
@@ -97,7 +98,7 @@ Validasi aplikasi sebelum insert atau update:
 - `location_detail`, jika diisi, maksimal 200 karakter. Field ini tidak wajib dan hanya menjelaskan sublokasi di dalam area.
 - `latitude` dan `longitude` harus dikirim bersama atau sama-sama `NULL`. Latitude berada pada rentang -90 sampai 90 dan longitude -180 sampai 180.
 - `occurred_at`, jika diisi, tidak boleh lebih baru daripada waktu request.
-- Jika `image_url` bernilai `NULL`, `image_public_id` juga harus `NULL`. Jika ada foto, keduanya harus terisi.
+- `image_key` tidak dapat digunakan bersama referensi eksternal. Untuk foto eksternal lama, `image_url` dan `image_public_id` tetap harus kosong atau terisi bersama.
 
 Service Express harus memuat lokasi yang dipilih dan memvalidasi aturan `other` sebelum membuat laporan. Aturan ini tidak dapat dibuat sebagai `CHECK` constraint biasa karena bergantung pada `locations.slug`; gunakan trigger PostgreSQL hanya jika validasi database-level diperlukan di masa depan. Pasangan `image_url` dan `image_public_id` sebaiknya ditambahkan sebagai `CHECK` constraint SQL pada migration Prisma:
 
@@ -235,6 +236,7 @@ model Report {
   occurredAt    DateTime?      @map("occurred_at") @db.Timestamptz(6)
   imageUrl      String?        @map("image_url")
   imagePublicId String?        @unique @map("image_public_id") @db.VarChar(255)
+  imageKey      String?        @unique @map("image_key") @db.VarChar(41)
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -315,4 +317,4 @@ Prisma relation `contact` ditulis opsional pada `Report` karena database tidak d
 | `publicContact.value` | `report_contacts.value` | Satu-satunya nilai kontak yang tersedia untuk publik. |
 | `createdAt` | `reports.created_at` | Dipakai sebagai urutan default daftar laporan. |
 
-Query detail API harus menggunakan `include` Prisma untuk `category`, `location`, dan `contact`, lalu membentuk objek respons eksplisit. Jangan mengembalikan seluruh hasil Prisma mentah karena `image_public_id` bersifat internal dan struktur respons harus tetap sesuai dengan [REST API contract](./rest-api.md).
+Query detail API harus menggunakan `include` Prisma untuk `category`, `location`, dan `contact`, lalu membentuk objek respons eksplisit. Jangan mengembalikan seluruh hasil Prisma mentah karena metadata penyimpanan foto bersifat internal dan struktur respons harus tetap sesuai dengan [REST API contract](./rest-api.md).

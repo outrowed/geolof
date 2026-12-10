@@ -1,296 +1,275 @@
-import type { Server } from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../../core/app";
 import {
-    getPhotoUploader,
-    ImageUploadError,
-    setPhotoUploader,
-} from "../../core/cloudinary";
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    symlink,
+    unlink,
+    writeFile,
+} from "node:fs/promises";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { createApp } from "../../core/app";
 import { prisma } from "../../core/db";
+import { MAX_PHOTO_BYTES } from "../../core/uploads";
 import {
     createTestSession,
     testOrigin,
     withTestSession,
 } from "./session-fixture";
 
-/* The uploaded photo must never reach Cloudinary during a test run, so every
- * case here drives the swappable uploader instead. */
-const defaultUploader = getPhotoUploader();
+const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+    "base64",
+);
+const png2 = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=",
+    "base64",
+);
 
-interface TestCategory {
-    id: string;
-    slug: string;
-    name: string;
-}
+let temporary: string;
+let root: string;
+let origin: string;
+let failureOrigin: string;
+let owner: Awaited<ReturnType<typeof createTestSession>>;
+let outsider: typeof owner;
+let body: string;
+const servers: Server[] = [];
+const created: string[] = [];
 
-interface TestLocation {
-    id: string;
-    slug: string;
-    name: string;
-}
-
-interface TestReportDetail {
-    id: string;
-    itemName: string;
-    imageUrl: string | null;
-}
-
-let server: Server;
-let baseUrl: string;
-let session: Awaited<ReturnType<typeof createTestSession>> | undefined;
-const createdReportIds: string[] = [];
-
-interface TestReferenceBody {
-    data: TestCategory[];
-}
-
-async function request<T>(
-    path: string,
-    options?: RequestInit,
-): Promise<{ status: number; body: T }> {
-    const response = await fetch(
-        `${baseUrl}${path}`,
-        session ? withTestSession(options, session) : options,
-    );
-
-    return { status: response.status, body: (await response.json()) as T };
-}
-
-async function referenceData() {
-    const categories = await request<TestReferenceBody>("/categories");
-    const locations = await request<{ data: TestLocation[] }>("/locations");
-    const category = categories.body.data.find(
-        (item) => item.slug === "bottle",
-    );
-    const location = locations.body.data.find(
-        (item) => item.slug === "fasilkom-library",
-    );
-
-    if (!category || !location) {
-        throw new Error("Seed data is missing the expected reference rows.");
-    }
-
-    return { categoryId: category.id, locationId: location.id };
-}
-
-function reportBody(categoryId: string, locationId: string): string {
-    return JSON.stringify({
-        reportType: "LOST",
-        itemName: "Botol dengan foto",
-        categoryId,
-        categoryOther: null,
-        description: "Laporan yang dibuat oleh pengujian unggah foto.",
-        locationId,
-        locationDetail: "Meja baca lantai 1",
-        occurredAt: "2026-11-16T05:00:00.000Z",
-        contact: { method: "EMAIL", value: "foto@example.com" },
+function listen(directory: string): Promise<string> {
+    return new Promise((resolve) => {
+        const server = createApp(
+            { publicOrigin: testOrigin },
+            directory,
+        ).listen(0, "127.0.0.1", () => {
+            resolve(
+                `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+            );
+        });
+        servers.push(server);
     });
 }
 
-/** A tiny but genuinely valid PNG, so the type check sees a real image. */
-function pngBytes(): Buffer {
-    return Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
-        "base64",
-    );
-}
-
-function multipart(
-    data: string,
-    photo?: { bytes: Buffer; type: string; name?: string },
-): FormData {
+function multipart(bytes: Buffer, type = "image/png", data = body): FormData {
     const form = new FormData();
     form.set("data", data);
-
-    if (photo) {
-        // Copy into a fresh ArrayBuffer: a Buffer's backing store may be shared.
-        const bytes = new Uint8Array(photo.bytes).slice().buffer;
-
-        form.set(
-            "photo",
-            new Blob([bytes], { type: photo.type }),
-            photo.name ?? "photo.png",
-        );
-    }
-
+    form.set(
+        "photo",
+        new Blob([new Uint8Array(bytes)], { type }),
+        "untrusted-file.html",
+    );
     return form;
 }
 
-beforeAll(async () => {
-    baseUrl = await listen();
-    session = await createTestSession();
-    // The default uploader has no credentials in a test run; make that explicit
-    // so a missing env var cannot turn into a confusing 502 assertion.
-    setPhotoUploader(defaultUploader);
-});
+async function publish(input: FormData | string) {
+    const response = await fetch(
+        `${origin}/api/v1/reports`,
+        withTestSession(
+            {
+                method: "POST",
+                body: input,
+                headers:
+                    typeof input === "string"
+                        ? { "Content-Type": "application/json" }
+                        : undefined,
+            },
+            owner,
+        ),
+    );
+    expect(response.status).toBe(201);
+    const { data } = (await response.json()) as {
+        data: { id: string; imageUrl: string | null };
+    };
+    created.push(data.id);
+    return data;
+}
 
-beforeEach(() => {
-    setPhotoUploader(defaultUploader);
+beforeAll(async () => {
+    temporary = await mkdtemp(join(tmpdir(), "geolof-photos-"));
+    root = join(temporary, "photos");
+    const blocked = join(temporary, "blocked");
+    await writeFile(blocked, "not a directory");
+    origin = await listen(root);
+    failureOrigin = await listen(blocked);
+    owner = await createTestSession();
+    outsider = await createTestSession();
+    const category = await prisma.category.findUniqueOrThrow({
+        where: { slug: "bottle" },
+    });
+    body = JSON.stringify({
+        reportType: "LOST",
+        itemName: "Botol dengan foto",
+        categoryId: category.id,
+        description: "Foto dari pengujian penyimpanan lokal.",
+        locationArea: "Fasilkom",
+        contact: { method: "EMAIL", value: "fixture@example.invalid" },
+    });
 });
 
 afterAll(async () => {
-    if (createdReportIds.length > 0) {
-        await prisma.report.deleteMany({
-            where: { id: { in: createdReportIds } },
-        });
-    }
-
-    setPhotoUploader(defaultUploader);
-
-    await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-    });
-    await session?.cleanup();
+    await Promise.all(
+        servers.map(
+            (server) =>
+                new Promise<void>((resolve) => server.close(() => resolve())),
+        ),
+    );
+    if (created.length)
+        await prisma.report.deleteMany({ where: { id: { in: created } } });
+    await owner?.cleanup();
+    await outsider?.cleanup();
     await prisma.$disconnect();
+    if (temporary) await rm(temporary, { recursive: true, force: true });
 });
 
-function listen(): Promise<string> {
-    return new Promise((resolve) => {
-        server = createApp({ publicOrigin: testOrigin }).listen(
-            0,
-            "127.0.0.1",
-            () => {
-                const address = server.address();
-                const port = typeof address === "object" ? address?.port : 0;
+it("stores and serves the original photo bytes through its own report API", async () => {
+    const report = await publish(multipart(png));
+    const imageUrl = report.imageUrl ?? "";
+    expect(imageUrl).toMatch(
+        new RegExp(`^/api/v1/reports/${report.id}/photo/[a-f0-9-]+\\.png$`),
+    );
+    expect(report).not.toHaveProperty("imageKey");
+    const key = basename(imageUrl);
+    expect(await readFile(join(root, key))).toEqual(png);
+    const response = await fetch(`${origin}${imageUrl}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(png);
+    expect(
+        (await fetch(`${origin}${imageUrl}`, { method: "HEAD" })).headers.get(
+            "content-length",
+        ),
+    ).toBe(String(png.length));
+    expect(
+        (
+            await fetch(
+                `${origin}/api/v1/reports/${report.id}/photo/%2e%2e%2f.env`,
+            )
+        ).status,
+    ).toBe(404);
+});
 
-                resolve(`http://127.0.0.1:${port}/api/v1`);
-            },
+it("rejects unsupported, falsely labelled, oversized and malformed uploads without writing a photo", async () => {
+    await mkdir(root, { recursive: true });
+    const original = (await readdir(root)).sort();
+    const count = await prisma.report.count();
+    for (const [input, status, code] of [
+        [
+            multipart(Buffer.from("GIF89a"), "image/gif"),
+            415,
+            "UNSUPPORTED_MEDIA_TYPE",
+        ],
+        [
+            multipart(Buffer.from("<html>not an image</html>")),
+            415,
+            "UNSUPPORTED_MEDIA_TYPE",
+        ],
+        [multipart(Buffer.alloc(MAX_PHOTO_BYTES + 1)), 413, "FILE_TOO_LARGE"],
+        [multipart(png, "image/png", "{not json"), 400, "VALIDATION_ERROR"],
+    ] as const) {
+        const response = await fetch(
+            `${origin}/api/v1/reports`,
+            withTestSession({ method: "POST", body: input }, owner),
         );
-    });
-}
+        expect(response.status).toBe(status);
+        expect((await response.json()).error.code).toBe(code);
+    }
+    expect((await readdir(root)).sort()).toEqual(original);
+    expect(await prisma.report.count()).toBe(count);
+});
 
-describe("POST /reports with a photo", () => {
-    it("stores the photo and returns its URL", async () => {
-        const { categoryId, locationId } = await referenceData();
-        const uploads: Buffer[] = [];
+it("fails cleanly when the backend cannot write the filesystem", async () => {
+    const count = await prisma.report.count();
+    const response = await fetch(
+        `${failureOrigin}/api/v1/reports`,
+        withTestSession({ method: "POST", body: multipart(png) }, owner),
+    );
+    expect(response.status).toBe(500);
+    expect((await response.json()).error.code).toBe("IMAGE_UPLOAD_FAILED");
+    expect(await prisma.report.count()).toBe(count);
+});
 
-        setPhotoUploader({
-            isConfigured: () => true,
-            upload: async (file) => {
-                uploads.push(file);
-
-                return {
-                    url: "https://res.cloudinary.com/demo/image/upload/v1/lost-and-found/photo.png",
-                    publicId: "lost-and-found/photo",
-                };
-            },
-        });
-
-        const { status, body } = await request<{ data: TestReportDetail }>(
-            "/reports",
-            {
-                method: "POST",
-                body: multipart(reportBody(categoryId, locationId), {
-                    bytes: pngBytes(),
-                    type: "image/png",
-                }),
-            },
+it("replaces an owned photo, removes the superseded file and restricts retracted photos to the owner", async () => {
+    const first = await publish(multipart(png));
+    const path = `${origin}/api/v1/reports/${first.id}`;
+    const wrongOwner = await fetch(
+        path,
+        withTestSession({ method: "PATCH", body: multipart(png2) }, outsider),
+    );
+    expect(wrongOwner.status).toBe(404);
+    const failedEdit = await fetch(
+        `${failureOrigin}/api/v1/reports/${first.id}`,
+        withTestSession({ method: "PATCH", body: multipart(png2) }, owner),
+    );
+    expect(failedEdit.status).toBe(500);
+    expect((await fetch(`${origin}${first.imageUrl}`)).status).toBe(200);
+    const edited = await fetch(
+        path,
+        withTestSession({ method: "PATCH", body: multipart(png2) }, owner),
+    );
+    expect(edited.status).toBe(200);
+    const { data: replacement } = await edited.json();
+    expect(replacement.imageUrl).not.toBe(first.imageUrl);
+    expect((await fetch(`${origin}${first.imageUrl}`)).status).toBe(404);
+    expect(await readdir(root)).not.toContain(basename(first.imageUrl ?? ""));
+    const updateStatus = (status: string, reason?: string) =>
+        fetch(
+            `${path}/status`,
+            withTestSession(
+                {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ status, reason }),
+                },
+                owner,
+            ),
         );
+    expect((await updateStatus("COMPLETED")).status).toBe(200);
+    expect((await fetch(`${origin}${replacement.imageUrl}`)).status).toBe(200);
+    expect((await updateStatus("RETRACTED", "Sudah ditemukan")).status).toBe(
+        200,
+    );
+    for (const session of [undefined, outsider]) {
+        expect(
+            (
+                await fetch(
+                    `${origin}${replacement.imageUrl}`,
+                    session && withTestSession(undefined, session),
+                )
+            ).status,
+        ).toBe(404);
+    }
+    const ownerPhoto = await fetch(
+        `${origin}${replacement.imageUrl}`,
+        withTestSession(undefined, owner),
+    );
+    expect(ownerPhoto.status).toBe(200);
+    expect(Buffer.from(await ownerPhoto.arrayBuffer())).toEqual(png2);
+});
 
-        expect(status).toBe(201);
-        expect(body.data.imageUrl).toBe(
-            "https://res.cloudinary.com/demo/image/upload/v1/lost-and-found/photo.png",
-        );
-        expect(uploads).toHaveLength(1);
-        expect(uploads[0]?.length).toBe(pngBytes().length);
-        createdReportIds.push(body.data.id);
+it("does not serve missing files, symlinks, or files that belong to a different report", async () => {
+    const a = await publish(multipart(png));
+    const b = await publish(multipart(png2));
+    const aUrl = a.imageUrl ?? "";
+    const aKey = basename(aUrl);
+    const bUrl = b.imageUrl ?? "";
+    expect(
+        (await fetch(`${origin}${aUrl.replace(aKey, basename(bUrl))}`)).status,
+    ).toBe(404);
+    await unlink(join(root, aKey));
+    expect((await fetch(`${origin}${aUrl}`)).status).toBe(404);
+    if (process.platform !== "win32") {
+        await symlink(join(root, basename(bUrl)), join(root, aKey));
+        expect((await fetch(`${origin}${aUrl}`)).status).toBe(404);
+    }
+});
 
-        // The internal identifier is stored but never exposed.
-        expect(body.data).not.toHaveProperty("imagePublicId");
-    });
-
-    it("rejects a photo that is not a supported image", async () => {
-        const { categoryId, locationId } = await referenceData();
-        let called = false;
-
-        setPhotoUploader({
-            isConfigured: () => true,
-            upload: async () => {
-                called = true;
-
-                return { url: "x", publicId: "y" };
-            },
-        });
-
-        const { status, body } = await request<{
-            error: { code: string };
-        }>("/reports", {
-            method: "POST",
-            body: multipart(reportBody(categoryId, locationId), {
-                bytes: Buffer.from("GIF89a not really an image"),
-                type: "image/gif",
-            }),
-        });
-
-        expect(status).toBe(415);
-        expect(body.error.code).toBe("UNSUPPORTED_MEDIA_TYPE");
-        expect(called).toBe(false);
-    });
-
-    it("answers 502 and creates nothing when the upload fails", async () => {
-        const { categoryId, locationId } = await referenceData();
-
-        setPhotoUploader({
-            isConfigured: () => true,
-            upload: async () => {
-                throw new ImageUploadError("Cloudinary is unreachable.");
-            },
-        });
-
-        const before = await prisma.report.count();
-        const { status, body } = await request<{
-            error: { code: string };
-        }>("/reports", {
-            method: "POST",
-            body: multipart(reportBody(categoryId, locationId), {
-                bytes: pngBytes(),
-                type: "image/png",
-            }),
-        });
-
-        expect(status).toBe(502);
-        expect(body.error.code).toBe("IMAGE_UPLOAD_FAILED");
-        // A partial report must not be created when the photo cannot be stored.
-        expect(await prisma.report.count()).toBe(before);
-    });
-
-    it("still accepts a plain JSON body without a photo", async () => {
-        const { categoryId, locationId } = await referenceData();
-
-        setPhotoUploader({
-            isConfigured: () => true,
-            upload: async () => {
-                throw new Error("must not be called without a photo");
-            },
-        });
-
-        const { status, body } = await request<{ data: TestReportDetail }>(
-            "/reports",
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: reportBody(categoryId, locationId),
-            },
-        );
-
-        expect(status).toBe(201);
-        expect(body.data.imageUrl).toBeNull();
-        createdReportIds.push(body.data.id);
-    });
-
-    it("answers 400 when the multipart data field is not valid JSON", async () => {
-        const { status, body } = await request<{ error: { code: string } }>(
-            "/reports",
-            {
-                method: "POST",
-                body: multipart("{not json", {
-                    bytes: pngBytes(),
-                    type: "image/png",
-                }),
-            },
-        );
-
-        expect(status).toBe(400);
-        expect(body.error.code).toBe("VALIDATION_ERROR");
-    });
+it("still accepts JSON reports without a photo", async () => {
+    expect((await publish(body)).imageUrl).toBeNull();
 });

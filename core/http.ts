@@ -44,7 +44,7 @@ export function unsupportedMediaType(): ApiErrorBody {
     };
 }
 
-/** Cloudinary refused the photo, so no report was created. */
+/** Storage failed before the report could reference its photo. */
 export function imageUploadFailed(): ApiErrorBody {
     return {
         error: {

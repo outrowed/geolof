@@ -12,6 +12,7 @@ export function createApp(
         publicOrigin: config.authPublicOrigin,
         casBase: config.casBase,
     },
+    photoDirectory = config.photoDirectory,
 ): Express {
     const app = express();
 
@@ -19,7 +20,7 @@ export function createApp(
     app.use(cors({ origin: config.frontendOrigins }));
     app.use(express.json({ limit: "1mb" }));
 
-    app.use("/api/v1", createApiRouter(authOptions));
+    app.use("/api/v1", createApiRouter(authOptions, photoDirectory));
 
     app.use((_request, response) => {
         response

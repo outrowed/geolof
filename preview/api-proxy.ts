@@ -10,6 +10,8 @@ const requestHeaders = [
 ] as const;
 const responseHeaders = [
     "content-type",
+    "content-length",
+    "x-content-type-options",
     "location",
     "set-cookie",
     "cache-control",

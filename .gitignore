@@ -9,3 +9,6 @@ src/generated/
 
 # Deployment state for this host (contains environment-specific values).
 deploy/
+
+# Local report photo data.
+/data/report-photos/

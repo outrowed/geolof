@@ -108,10 +108,11 @@ export function createAuth({
         next();
     };
 
+    const accountForRequest = (request: Request) =>
+        sessionAccount(cookieToken(request, sessionCookie));
+
     const requireAccount: RequestHandler = async (request, response, next) => {
-        const account = await sessionAccount(
-            cookieToken(request, sessionCookie),
-        );
+        const account = await accountForRequest(request);
         if (!account) {
             response.status(401).json({
                 error: {
@@ -231,7 +232,7 @@ export function createAuth({
 
     authRouter.get("/me", async (request, response) => {
         response.json({
-            data: await sessionAccount(cookieToken(request, sessionCookie)),
+            data: await accountForRequest(request),
         });
     });
 
@@ -241,5 +242,5 @@ export function createAuth({
         response.status(204).end();
     });
 
-    return { authRouter, requireAccount, requireOrigin };
+    return { authRouter, requireAccount, requireOrigin, accountForRequest };
 }

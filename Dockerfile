@@ -79,7 +79,9 @@ COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 # `COPY` does not preserve the executable bit from the source tree on every
 # platform, so mark it explicitly.
 COPY --from=build /app/docker-entrypoint.sh ./docker-entrypoint.sh
-RUN chmod 0755 ./docker-entrypoint.sh
+ENV REPORT_PHOTO_DIR=/app/data/report-photos
+RUN chmod 0755 ./docker-entrypoint.sh \
+    && install -d -m 0750 -o node -g node /app/data/report-photos
 
 USER node
 EXPOSE 8080

@@ -1,5 +1,4 @@
 import type { Category, Location, Prisma } from "@prisma/client";
-import type { UploadedImage } from "./cloudinary.js";
 import { prisma } from "./db.js";
 import {
     toCategoryList,
@@ -150,64 +149,77 @@ export async function updateOwnedReport(
     id: string,
     ownerId: string,
     input: CreateReportInput,
-    image?: UploadedImage,
-): Promise<ManagedReportView | null> {
-    const existing = await prisma.report.findFirst({ where: { id, ownerId } });
+    imageKey?: string,
+): Promise<{
+    report: ManagedReportView;
+    previousImageKey: string | null;
+} | null> {
+    return prisma.$transaction(async (tx) => {
+        // Serialize replacements so concurrent edits remove only the file they superseded.
+        const [existing] = await tx.$queryRaw<
+            Array<{ imageKey: string | null }>
+        >`
+        SELECT image_key AS "imageKey" FROM reports
+        WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE
+    `;
+        if (!existing) return null;
 
-    if (!existing) return null;
-
-    const report = await prisma.report.update({
-        where: { id, ownerId },
-        data: {
-            reportType: input.reportType,
-            itemName: input.itemName,
-            categoryId: input.categoryId,
-            ...(input.categoryOther !== undefined
-                ? { categoryOther: input.categoryOther ?? null }
-                : {}),
-            description: input.description,
-            ...(input.locationArea !== undefined
-                ? { locationArea: input.locationArea }
-                : {}),
-            ...(input.locationId !== undefined
-                ? { locationId: input.locationId }
-                : {}),
-            ...(input.locationDetail !== undefined
-                ? { locationDetail: input.locationDetail }
-                : {}),
-            ...(input.latitude !== undefined
-                ? { latitude: input.latitude }
-                : {}),
-            ...(input.longitude !== undefined
-                ? { longitude: input.longitude }
-                : {}),
-            ...(input.occurredAt !== undefined
-                ? {
-                      occurredAt: input.occurredAt
-                          ? new Date(input.occurredAt)
-                          : null,
-                  }
-                : {}),
-            ...(image
-                ? { imageUrl: image.url, imagePublicId: image.publicId }
-                : {}),
-            contact: {
-                upsert: {
-                    create: {
-                        method: input.contact.method,
-                        value: input.contact.value,
-                    },
-                    update: {
-                        method: input.contact.method,
-                        value: input.contact.value,
+        const report = await tx.report.update({
+            where: { id, ownerId },
+            data: {
+                reportType: input.reportType,
+                itemName: input.itemName,
+                categoryId: input.categoryId,
+                ...(input.categoryOther !== undefined
+                    ? { categoryOther: input.categoryOther ?? null }
+                    : {}),
+                description: input.description,
+                ...(input.locationArea !== undefined
+                    ? { locationArea: input.locationArea }
+                    : {}),
+                ...(input.locationId !== undefined
+                    ? { locationId: input.locationId }
+                    : {}),
+                ...(input.locationDetail !== undefined
+                    ? { locationDetail: input.locationDetail }
+                    : {}),
+                ...(input.latitude !== undefined
+                    ? { latitude: input.latitude }
+                    : {}),
+                ...(input.longitude !== undefined
+                    ? { longitude: input.longitude }
+                    : {}),
+                ...(input.occurredAt !== undefined
+                    ? {
+                          occurredAt: input.occurredAt
+                              ? new Date(input.occurredAt)
+                              : null,
+                      }
+                    : {}),
+                ...(imageKey
+                    ? { imageKey, imageUrl: null, imagePublicId: null }
+                    : {}),
+                contact: {
+                    upsert: {
+                        create: {
+                            method: input.contact.method,
+                            value: input.contact.value,
+                        },
+                        update: {
+                            method: input.contact.method,
+                            value: input.contact.value,
+                        },
                     },
                 },
             },
-        },
-        include: reportDetailInclude,
-    });
+            include: reportDetailInclude,
+        });
 
-    return toManagedReport(report);
+        return {
+            report: toManagedReport(report),
+            previousImageKey: existing.imageKey,
+        };
+    });
 }
 
 export async function updateOwnedReportStatus(
@@ -243,7 +255,7 @@ export function findLocationById(id: string): Promise<Location | null> {
 export async function createReport(
     input: CreateReportInput,
     ownerId: string,
-    image: UploadedImage | null = null,
+    imageKey: string | null = null,
 ): Promise<ReportDetailView> {
     const report = await prisma.report.create({
         data: {
@@ -259,8 +271,7 @@ export async function createReport(
             latitude: input.latitude ?? null,
             longitude: input.longitude ?? null,
             occurredAt: input.occurredAt ? new Date(input.occurredAt) : null,
-            imageUrl: image?.url ?? null,
-            imagePublicId: image?.publicId ?? null,
+            imageKey,
             contact: {
                 create: {
                     method: input.contact.method,
@@ -276,4 +287,20 @@ export async function createReport(
 
 export function countReports(): Promise<number> {
     return prisma.report.count();
+}
+
+export function findReportPhoto(id: string, imageKey: string) {
+    return prisma.report.findUnique({
+        where: { id, imageKey },
+        select: { status: true, ownerId: true },
+    });
+}
+
+export async function isPhotoReferenced(imageKey: string) {
+    return Boolean(
+        await prisma.report.findUnique({
+            where: { imageKey },
+            select: { id: true },
+        }),
+    );
 }

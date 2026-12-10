@@ -1,6 +1,6 @@
 # REST API Contract
 
-Dokumen ini menetapkan kontrak publik antara frontend React dan backend Express untuk Lost and Found Website. Kontrak ini adalah acuan mock data pada Checkpoint 1, API in-memory pada Checkpoint 2, dan API PostgreSQL/Cloudinary pada Checkpoint 3.
+Dokumen ini menetapkan kontrak publik antara frontend React dan backend Express untuk Lost and Found Website. Kontrak ini adalah acuan mock data pada Checkpoint 1, API in-memory pada Checkpoint 2, dan API PostgreSQL dengan penyimpanan foto lokal pada Checkpoint 3.
 
 ## Konvensi umum
 
@@ -30,7 +30,7 @@ Respons gagal menggunakan bentuk berikut.
 }
 ```
 
-`details` hanya dikirim untuk kesalahan validasi. Backend tidak boleh menyertakan stack trace, detail Cloudinary, atau nilai kontak pada respons error.
+`details` hanya dikirim untuk kesalahan validasi. Backend tidak boleh menyertakan stack trace, detail sistem file, atau nilai kontak pada respons error.
 
 ## Model JSON publik
 
@@ -150,7 +150,7 @@ Contoh respons `200 OK`:
       "locationDetail": "Dekat stop kontak ruang A101",
       "latitude": -6.3645,
       "longitude": 106.8287,
-      "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/lost-found/charger.jpg",
+      "imageUrl": "/api/v1/reports/d90eb074-6607-4c0a-8fec-995bd93b9d6/photo/39ec5910-2f23-4b46-8fd9-54a8cc952476.jpg",
       "createdAt": "2026-11-16T08:30:00.000Z"
     }
   ],
@@ -259,7 +259,7 @@ Dengan foto, gunakan `multipart/form-data` dengan dua field berikut:
 | `data` | string JSON | Objek JSON yang sama persis dengan contoh body di atas. |
 | `photo` | file | Opsional. Hanya JPEG, PNG, atau WebP dengan ukuran maksimum 5 MB. |
 
-Backend harus memvalidasi tipe dan ukuran file sebelum mengunggahnya ke Cloudinary. Pada Checkpoint 2, frontend dapat mengirim request tanpa `photo`; integrasi Cloudinary baru diwajibkan pada Checkpoint 3.
+Backend membatasi ukuran hingga 5 MiB dan mencocokkan tipe yang dinyatakan dengan header file JPEG, PNG, atau WebP. Nama file dari klien tidak digunakan untuk penyimpanan.
 
 Aturan validasi body:
 
@@ -321,8 +321,12 @@ Status yang mungkin:
 | `404` | `CATEGORY_NOT_FOUND` atau `LOCATION_NOT_FOUND` | ID kategori atau lokasi tidak tersedia. |
 | `413` | `FILE_TOO_LARGE` | Foto melebihi 5 MB. |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | Foto bukan JPEG, PNG, atau WebP. |
-| `502` | `IMAGE_UPLOAD_FAILED` | Cloudinary gagal menerima foto; laporan tidak boleh dibuat sebagian. |
+| `500` | `IMAGE_UPLOAD_FAILED` | Backend gagal menyimpan foto; laporan tidak boleh dibuat atau diubah sebagian. |
 | `500` | `INTERNAL_ERROR` | Kesalahan server yang tidak diperkirakan. |
+
+### `GET /reports/:id/photo/:key`
+
+Menyajikan foto lokal yang saat ini terpasang pada laporan. Gunakan URL `imageUrl` dari respons laporan; jangan membangun kunci file sendiri. `GET` mengembalikan binary dengan `Content-Type` gambar, `X-Content-Type-Options: nosniff`, dan `Cache-Control: private, no-store`; `HEAD` mengembalikan header yang sama tanpa isi. Foto laporan aktif dan selesai dapat dibaca publik. Foto laporan ditarik hanya dapat dibaca pemilik dengan sesi valid. Kunci lama, file hilang, atau permintaan tanpa akses mendapat `404 PHOTO_NOT_FOUND`.
 
 ### Manajemen laporan pemilik
 
@@ -409,5 +413,5 @@ Kedua endpoint metadata mengembalikan `200 OK` atau `500 INTERNAL_ERROR`.
 
 - Controller list harus menghitung `totalItems` dengan filter yang sama dengan query data agar metadata pagination konsisten.
 - Backend hanya memilih kolom kontak yang dipakai dari laporan dan memetakkannya ke `publicContact`. Jangan menambahkan nomor atau email lain ke respons, termasuk dalam objek debug atau relasi Prisma.
-- Saat foto tersedia, simpan referensi Cloudinary di database dan kirim URL aman (`https`) sebagai `imageUrl`. Jangan menyimpan binary gambar di PostgreSQL.
+- Untuk foto lokal, simpan kunci file di PostgreSQL dan kembalikan jalur API same-origin sebagai `imageUrl`. Foto eksternal lama mempertahankan URL-nya. Jangan menyimpan binary gambar di PostgreSQL.
 - Mock data frontend dan seed backend harus memakai nilai enum, respons envelope, UUID, slug, dan struktur objek yang sama dengan dokumen ini. Sertakan contoh lokasi biasa dengan `locationDetail` bernilai maupun `null`, serta lokasi ber-slug `other` yang memakai `locationDetail` sebagai nama lokasi kustom.

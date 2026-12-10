@@ -2,15 +2,19 @@ import type { Request, Response } from "express";
 import { Router } from "express";
 import type { ZodType } from "zod";
 import { type AuthOptions, createAuth } from "./auth.js";
-import type { UploadedImage } from "./cloudinary.js";
-import { getPhotoUploader } from "./cloudinary.js";
 import {
     imageUploadFailed,
     internalError,
     notFound,
+    unsupportedMediaType,
     validationError,
     zodDetails,
 } from "./http.js";
+import {
+    createPhotoStore,
+    isPhotoKey,
+    type PhotoStore,
+} from "./photo-storage.js";
 import {
     createReport,
     findCategories,
@@ -21,11 +25,13 @@ import {
     findOwnedReportPage,
     findReportById,
     findReportPage,
+    findReportPhoto,
+    isPhotoReferenced,
     updateOwnedReport,
     updateOwnedReportStatus,
 } from "./reports-repository.js";
 import type { FieldIssue } from "./types.js";
-import { photoError, uploadPhoto } from "./uploads.js";
+import { photoExtension, uploadPhoto } from "./uploads.js";
 import {
     createReportSchema,
     listOwnedReportsQuerySchema,
@@ -146,18 +152,60 @@ function readReportBody(request: Request): unknown {
     return raw;
 }
 
-export function createApiRouter(options: AuthOptions) {
+export function createApiRouter(options: AuthOptions, photoDirectory: string) {
     const auth = createAuth(options);
+    const photos = createPhotoStore(photoDirectory);
     return Router()
         .use("/auth", auth.authRouter)
         .use(publicRoutes)
+        .get("/reports/:id/photo/:key", async (request, response) => {
+            response.set("Cache-Control", "private, no-store");
+            const params = reportIdSchema.safeParse(request.params);
+            const { key } = request.params;
+            const missing = () =>
+                response
+                    .status(404)
+                    .json(
+                        notFound(
+                            "PHOTO_NOT_FOUND",
+                            "The requested photo does not exist.",
+                        ),
+                    );
+            if (!params.success || !isPhotoKey(key)) {
+                missing();
+                return;
+            }
+
+            const report = await findReportPhoto(params.data.id, key);
+            if (
+                !report ||
+                (report.status === "RETRACTED" &&
+                    (!report.ownerId ||
+                        (await auth.accountForRequest(request))?.id !==
+                            report.ownerId))
+            ) {
+                missing();
+                return;
+            }
+            const photo = await photos.read(key);
+            if (!photo) {
+                missing();
+                return;
+            }
+            response
+                .set({
+                    "Content-Type": photo.type,
+                    "X-Content-Type-Options": "nosniff",
+                })
+                .send(photo.bytes);
+        })
         .get("/account/reports", auth.requireAccount, listOwnedReports)
         .post(
             "/reports",
             auth.requireAccount,
             auth.requireOrigin,
             uploadPhoto.single("photo"),
-            publishReport,
+            publishReport.bind(null, photos),
         )
         .get("/reports/:id/manage", auth.requireAccount, manageReport)
         .patch(
@@ -165,7 +213,7 @@ export function createApiRouter(options: AuthOptions) {
             auth.requireAccount,
             auth.requireOrigin,
             uploadPhoto.single("photo"),
-            editReport,
+            editReport.bind(null, photos),
         )
         .patch(
             "/reports/:id/status",
@@ -222,6 +270,7 @@ function manageReport(
 }
 
 function editReport(
+    photos: PhotoStore,
     request: Request,
     response: Response<unknown, { ownerId: string }>,
 ) {
@@ -254,11 +303,6 @@ function editReport(
                             "The requested report does not exist.",
                         ),
                     );
-                return null;
-            }
-            const photoIssue = photoError(request.file);
-            if (photoIssue) {
-                response.status(photoIssue.status).json(photoIssue.body);
                 return null;
             }
             if (!category || (body.locationId && !location)) {
@@ -297,24 +341,31 @@ function editReport(
                 response.status(400).json(validationError(issues));
                 return null;
             }
-            let image: UploadedImage | undefined;
-            if (request.file) {
-                try {
-                    image = await getPhotoUploader().upload(
-                        request.file.buffer,
-                    );
-                } catch (error: unknown) {
-                    console.error("Failed to upload report photo", error);
-                    response.status(502).json(imageUploadFailed());
-                    return null;
-                }
-            }
-            return updateOwnedReport(
-                params.id,
-                response.locals.ownerId,
-                body,
-                image,
+            const imageKey = await storeReportPhoto(
+                photos,
+                request.file,
+                response,
             );
+            if (imageKey === null) return null;
+            try {
+                const result = await updateOwnedReport(
+                    params.id,
+                    response.locals.ownerId,
+                    body,
+                    imageKey,
+                );
+                if (!result && imageKey)
+                    await removeUnreferencedPhoto(photos, imageKey);
+                if (result?.previousImageKey && imageKey)
+                    await removeUnreferencedPhoto(
+                        photos,
+                        result.previousImageKey,
+                    );
+                return result?.report ?? null;
+            } catch (error: unknown) {
+                if (imageKey) await removeUnreferencedPhoto(photos, imageKey);
+                throw error;
+            }
         })
         .then((report) => {
             if (report) response.status(200).json({ data: report });
@@ -368,6 +419,7 @@ function changeReportStatus(
 }
 
 function publishReport(
+    photos: PhotoStore,
     request: Request,
     response: Response<unknown, { ownerId: string }>,
 ) {
@@ -379,15 +431,6 @@ function publishReport(
     );
 
     if (!body) {
-        return;
-    }
-
-    // Checked after parsing so a rejected type is distinguishable from no photo.
-    const photoIssue = photoError(request.file);
-
-    if (photoIssue) {
-        response.status(photoIssue.status).json(photoIssue.body);
-
         return;
     }
 
@@ -456,24 +499,18 @@ function publishReport(
                 return null;
             }
 
-            /* Store the photo before the row so a failed upload cannot leave
-             * a report that references an image nobody can load. */
-            if (request.file) {
-                try {
-                    const image = await getPhotoUploader().upload(
-                        request.file.buffer,
-                    );
-
-                    return await createReport(body, ownerId, image);
-                } catch (error: unknown) {
-                    console.error("Failed to upload report photo", error);
-                    response.status(502).json(imageUploadFailed());
-
-                    return null;
-                }
+            const imageKey = await storeReportPhoto(
+                photos,
+                request.file,
+                response,
+            );
+            if (imageKey === null) return null;
+            try {
+                return await createReport(body, ownerId, imageKey);
+            } catch (error: unknown) {
+                if (imageKey) await removeUnreferencedPhoto(photos, imageKey);
+                throw error;
             }
-
-            return createReport(body, ownerId);
         })
         .then((report) => {
             if (report) {
@@ -484,4 +521,32 @@ function publishReport(
             console.error("Failed to create report", error);
             response.status(500).json(internalError());
         });
+}
+
+async function storeReportPhoto(
+    photos: PhotoStore,
+    file: Express.Multer.File | undefined,
+    response: Response,
+) {
+    if (!file) return undefined;
+    const extension = photoExtension(file);
+    if (!extension) {
+        response.status(415).json(unsupportedMediaType());
+        return null;
+    }
+    try {
+        return await photos.write(file.buffer, extension);
+    } catch (error: unknown) {
+        console.error("Failed to store report photo", error);
+        response.status(500).json(imageUploadFailed());
+        return null;
+    }
+}
+
+async function removeUnreferencedPhoto(photos: PhotoStore, imageKey: string) {
+    try {
+        if (!(await isPhotoReferenced(imageKey))) await photos.remove(imageKey);
+    } catch (error: unknown) {
+        console.error("Failed to clean up unreferenced report photo", error);
+    }
 }

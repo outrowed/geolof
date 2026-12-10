@@ -41,7 +41,9 @@ export function toReportSummary(
         locationDetail: report.locationDetail,
         latitude: report.latitude,
         longitude: report.longitude,
-        imageUrl: report.imageUrl,
+        imageUrl: report.imageKey
+            ? `/api/v1/reports/${report.id}/photo/${report.imageKey}`
+            : report.imageUrl,
         createdAt: report.createdAt.toISOString(),
     };
 }

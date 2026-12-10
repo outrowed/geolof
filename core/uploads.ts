@@ -1,52 +1,50 @@
 import multer from "multer";
-import { fileTooLarge, unsupportedMediaType } from "./http.js";
-import type { ApiErrorBody } from "./types.js";
 
-/** Photos must stay small enough to upload quickly and fit the contract. */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export type PhotoExtension = "jpg" | "png" | "webp";
 
-/** The only image types the contract accepts. */
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-/* Accept whatever arrives, then classify it in the route.
- *
- * Rejecting unsupported types here would drop the file silently, which looks
- * exactly like a request that never sent a photo. The route has to tell those
- * two cases apart, so the type check happens after parsing. */
 export const uploadPhoto = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
+    limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 1 },
 });
 
-export function isAllowedMimeType(mimeType: string): boolean {
-    return ALLOWED_MIME_TYPES.has(mimeType);
-}
+type UploadedPhoto = { buffer: Buffer; mimetype: string };
 
-export interface PhotoRejection {
-    status: number;
-    body: ApiErrorBody;
-}
+const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
 
-/** Describe why a parsed file cannot be used, or null when it is acceptable. */
-export function photoError(
-    file: { mimetype: string } | undefined,
-): PhotoRejection | null {
-    if (!file) {
-        return null;
-    }
-
-    if (!isAllowedMimeType(file.mimetype)) {
-        return { status: 415, body: unsupportedMediaType() };
-    }
-
+/** Match the file header to the declared type; filenames are never trusted. */
+export function photoExtension({
+    buffer,
+    mimetype,
+}: UploadedPhoto): PhotoExtension | null {
+    if (
+        mimetype === "image/jpeg" &&
+        buffer.length >= 4 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff
+    )
+        return "jpg";
+    if (
+        mimetype === "image/png" &&
+        buffer.length >= 33 &&
+        buffer.subarray(0, 8).equals(pngSignature) &&
+        buffer.toString("ascii", 12, 16) === "IHDR"
+    )
+        return "png";
+    if (
+        mimetype === "image/webp" &&
+        buffer.length >= 20 &&
+        buffer.toString("ascii", 0, 4) === "RIFF" &&
+        buffer.toString("ascii", 8, 12) === "WEBP" &&
+        ["VP8 ", "VP8L", "VP8X"].includes(buffer.toString("ascii", 12, 16))
+    )
+        return "webp";
     return null;
 }
 
-/** Multer raises this before the route runs, so it is answered separately. */
 export function isFileTooLarge(error: unknown): boolean {
     return (
         error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE"
     );
 }
-
-export { fileTooLarge };

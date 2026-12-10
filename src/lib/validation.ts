@@ -9,7 +9,7 @@ export const ROOM_LIMIT = 200;
 /** Mirrors the server's upload limit so the form can reject a file early. */
 export const PHOTO_LIMIT_BYTES = 5 * 1024 * 1024;
 
-/** The image types Cloudinary and the API accept. */
+/** The image types the API accepts. */
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 /** The values collected by the submission form. */

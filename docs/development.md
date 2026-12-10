@@ -150,4 +150,12 @@ Aset ber-hash di `dist/client/assets` bersifat immutable; path lain jatuh ke `in
 - File test berjalan satu per satu (`fileParallelism: false`) karena suite API berbagi satu database; menjalankannya paralel membuat dua proses berebut koneksi yang sama.
 - `prisma dev` kompatibel dengan seluruh test suite. Perintah `-p` diabaikan; server selalu memakai port `51214`. `stop` tidak menghapus data; gunakan `dev:db:reset` untuk itu.
 - `tests/client` menguji helper dan validasi frontend tanpa jaringan; `tests/api/client-contract.test.ts` memastikan bentuk respons API sesuai yang dibaca frontend.
-- Cloudinary belum diintegrasikan; `imageUrl` selalu `null` untuk saat ini.
+
+
+## Penyimpanan foto laporan
+
+`REPORT_PHOTO_DIR` menunjuk direktori tulis backend. Default: `./data/report-photos`, relatif terhadap direktori kerja API. Folder dibuat saat unggahan pertama. Jangan letakkan foto di `public/`, `dist/`, atau di direktori yang disajikan langsung oleh reverse proxy. API memeriksa visibilitas laporan sebelum mengirim foto.
+
+Container menggunakan `/app/data/report-photos`. Mount volume persisten (mis. `geolof-photos:/app/data/report-photos`) yang dapat ditulis oleh pengguna `node`. Mount ini tetap diperlukan bila root filesystem container read-only. Cadangkan direktori foto bersama database; backup database sendiri hanya menyimpan referensi file.
+
+Jalankan `pnpm db:deploy` sebelum menjalankan versi API ini. Foto baru dan penggantian foto memakai penyimpanan lokal tanpa kredensial eksternal. Referensi eksternal lama dipertahankan untuk kompatibilitas dan tidak disalin otomatis; mengganti foto lama melalui formulir edit akan mengalihkan laporan itu ke penyimpanan lokal.
