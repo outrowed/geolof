@@ -190,6 +190,19 @@ export function MapPage() {
                             />
                         </Marker>
                     ) : null}
+                    {linked && !selected ? (
+                        <Marker
+                            longitude={linked.longitude}
+                            latitude={linked.latitude}
+                            style={{ pointerEvents: "none" }}
+                        >
+                            <span
+                                className={styles.referencePoint}
+                                data-map-point="reference"
+                                aria-hidden="true"
+                            />
+                        </Marker>
+                    ) : null}
                     {reports.map((report) =>
                         report.latitude !== null &&
                         report.longitude !== null ? (
@@ -231,17 +244,6 @@ export function MapPage() {
                             </Marker>
                         ) : null,
                     )}
-                    {linked && !selected ? (
-                        <Marker
-                            longitude={linked.longitude}
-                            latitude={linked.latitude}
-                            anchor="bottom"
-                        >
-                            <span className={styles.pin} aria-hidden="true">
-                                •
-                            </span>
-                        </Marker>
-                    ) : null}
                 </GeoMap>
             </div>
             <section className={`${surface.surface} ${styles.panel}`}>

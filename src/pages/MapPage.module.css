@@ -125,3 +125,13 @@
         0 0 0 2px var(--color-primary),
         var(--shadow-raised);
 }
+
+.referencePoint {
+    display: block;
+    width: 1.125rem;
+    aspect-ratio: 1;
+    border: 3px solid var(--color-primary);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 2px var(--color-surface);
+}

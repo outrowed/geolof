@@ -6,7 +6,7 @@ import {
     screen,
     within,
 } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
@@ -107,12 +107,19 @@ vi.mock("react-map-gl/maplibre", () => ({
         children,
         longitude,
         latitude,
+        style,
     }: {
         children?: ReactNode;
         longitude: number;
         latitude: number;
+        style?: CSSProperties;
     }) => (
-        <div data-testid="map-marker" data-lng={longitude} data-lat={latitude}>
+        <div
+            data-testid="map-marker"
+            data-lng={longitude}
+            data-lat={latitude}
+            style={style}
+        >
             {children}
         </div>
     ),
@@ -298,4 +305,14 @@ it("keeps popup panels inside narrow map edges", () => {
         left: 28,
         top: 317,
     });
+});
+
+it("keeps a report clickable when a shared coordinate overlaps its pin", async () => {
+    stubMapApi(reportPage);
+    renderPath(mapLink(report));
+    const pin = await screen.findByRole("button", { name: "Pin: Dompet ungu" });
+    const reference = document.querySelector('[data-map-point="reference"]');
+    expect(reference?.parentElement?.style.pointerEvents).toBe("none");
+    fireEvent.click(pin);
+    expect(screen.getByRole("dialog", { name: "Dompet ungu" })).toBeTruthy();
 });
