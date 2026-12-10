@@ -17,6 +17,7 @@ import {
 } from "../lib/api";
 import { contactHref } from "../lib/contact";
 import { formatDate, formatTimestamp } from "../lib/dates";
+import { mapLink } from "../lib/map-links";
 import { contactOf, reportTypeLabel } from "../lib/options";
 import styles from "./ReportDetailPage.module.css";
 
@@ -311,6 +312,20 @@ function ReportDetailView({ id }: { id: string | undefined }) {
                             </div>
                         ))}
                     </dl>
+
+                    {typeof report.latitude === "number" &&
+                    typeof report.longitude === "number" ? (
+                        <p className={styles.mapLink}>
+                            <Link
+                                to={mapLink({
+                                    longitude: report.longitude,
+                                    latitude: report.latitude,
+                                })}
+                            >
+                                Lihat titik lokasi di peta
+                            </Link>
+                        </p>
+                    ) : null}
 
                     <h2 className={styles.sectionTitle}>Deskripsi</h2>
                     <p className={styles.description}>{report.description}</p>

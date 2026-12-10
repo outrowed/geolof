@@ -22,8 +22,12 @@ interface SeedReport {
     category: ReferenceRow;
     categoryOther: string | null;
     description: string;
-    location: ReferenceRow;
+    /** Free-text area shown in the UI; the legacy location row is optional. */
+    locationArea: string;
+    location: ReferenceRow | null;
     locationDetail: string | null;
+    latitude: number | null;
+    longitude: number | null;
     occurredAt: string | null;
     imageUrl: string | null;
     publicContact: {
@@ -89,40 +93,46 @@ async function seedLocations(
     }
 }
 
-function buildImagePublicId(imageUrl: string | null): string | null {
-    if (!imageUrl) {
-        return null;
-    }
-
-    const fileName = imageUrl.split("/").pop() ?? "report-image";
-    const baseName = fileName.replace(/\.[^.]+$/, "");
-
-    return `lost-and-found-demo/reports/${baseName}`;
+/* Demo reports are fixtures for development and reviews. Production keeps only
+ * reference data, so a deployed instance never shows sample lost items. */
+function demoReportsEnabled(): boolean {
+    return (
+        process.env.NODE_ENV !== "production" ||
+        process.env.SEED_DEMO_REPORTS === "true"
+    );
 }
 
 async function seedReports(
     prisma: PrismaClient,
     reports: SeedReport[],
-): Promise<void> {
+): Promise<number> {
+    if (!demoReportsEnabled()) {
+        return 0;
+    }
+
+    // Fixtures are owned by this file: drop them first so edits to a preset
+    // replace the previous demo row instead of leaving it behind.
+    await prisma.report.deleteMany({
+        where: { id: { in: reports.map((report) => report.id) } },
+    });
+
     for (const report of reports) {
-        await prisma.report.upsert({
-            where: { id: report.id },
-            update: {},
-            create: {
+        await prisma.report.create({
+            data: {
                 id: report.id,
                 reportType: report.reportType,
                 itemName: report.itemName,
                 categoryId: report.category.id,
                 categoryOther: report.categoryOther,
                 description: report.description,
-                locationArea: report.location.name,
-                locationId: report.location.id,
+                locationArea: report.locationArea,
+                locationId: report.location?.id ?? null,
                 locationDetail: report.locationDetail,
+                latitude: report.latitude,
+                longitude: report.longitude,
                 occurredAt: report.occurredAt
                     ? new Date(report.occurredAt)
                     : null,
-                imageUrl: report.imageUrl,
-                imagePublicId: buildImagePublicId(report.imageUrl),
                 createdAt: new Date(report.createdAt),
                 contact: {
                     create: {
@@ -133,6 +143,8 @@ async function seedReports(
             },
         });
     }
+
+    return reports.length;
 }
 
 async function main(): Promise<void> {
@@ -145,7 +157,10 @@ async function main(): Promise<void> {
 
     await seedCategories(prisma, categories);
     await seedLocations(prisma, locations);
-    await seedReports(prisma, reports);
+    const seededReports = await seedReports(prisma, reports);
+    if (seededReports === 0) {
+        console.info("Skipped demo reports (production seed).");
+    }
 
     const counts = await Promise.all([
         prisma.category.count(),

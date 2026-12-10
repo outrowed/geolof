@@ -175,15 +175,47 @@ describe("GET /reports", () => {
         ).toBe(true);
     });
 
-    it("filters by the other location slug", async () => {
-        const { body } = await request<TestListBody>(
-            "/reports?location=other&limit=50",
+    it("filters by a legacy location slug", async () => {
+        const { body: categories } =
+            await request<TestReferenceBody>("/categories");
+        const { body: locations } =
+            await request<TestReferenceBody>("/locations");
+        const category = categories.data.find((item) => item.slug === "bottle");
+        const location = locations.data.find(
+            (item) => item.slug === "fasilkom-library",
         );
 
-        expect(body.data.length).toBeGreaterThan(0);
+        if (!category || !location) {
+            throw new Error(
+                "Seed data is missing the expected reference rows.",
+            );
+        }
+
+        const created = await request<TestDetailBody>("/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "LOST",
+                itemName: "Botol di lokasi legacy",
+                categoryId: category.id,
+                description: "Laporan dengan baris lokasi lama.",
+                locationId: location.id,
+                contact: { method: "EMAIL", value: "lokasi@example.com" },
+            }),
+        });
+        expect(created.status).toBe(201);
+        createdReportIds.push(created.body.data.id);
+
+        const { body } = await request<TestListBody>(
+            `/reports?location=${location.slug}&limit=50`,
+        );
+
+        expect(
+            body.data.some((report) => report.id === created.body.data.id),
+        ).toBe(true);
         expect(
             body.data.every(
-                (report: TestReport) => report.location.slug === "other",
+                (report) => report.location?.slug === location.slug,
             ),
         ).toBe(true);
     });

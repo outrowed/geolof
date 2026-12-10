@@ -27,7 +27,8 @@ interface TestReport {
     reportType: "LOST" | "FOUND";
     itemName: string;
     category: TestCategory;
-    location: TestCategory;
+    location: TestCategory | null;
+    locationArea: string;
     locationDetail: string | null;
     imageUrl: string | null;
     createdAt: string;
@@ -136,7 +137,10 @@ describe("client contract: listing", () => {
             expect(["LOST", "FOUND"]).toContain(report.reportType);
             expect(typeof report.itemName).toBe("string");
             expect(typeof report.category.name).toBe("string");
-            expect(typeof report.location.name).toBe("string");
+            expect(typeof report.locationArea).toBe("string");
+            if (report.location !== null) {
+                expect(typeof report.location.name).toBe("string");
+            }
             expect(typeof report.createdAt).toBe("string");
         }
     });
@@ -190,15 +194,15 @@ describe("client contract: listing", () => {
         );
 
         for (const report of body.data) {
-            expect(report.location.slug).toBe("other");
+            expect(report.location?.slug).toBe("other");
         }
     });
 
     it("searches item names case-insensitively", async () => {
-        const { body } = await request<ListBody>("/reports?q=CHARGER");
+        const { body } = await request<ListBody>("/reports?q=BOTOL");
 
         for (const report of body.data) {
-            expect(report.itemName.toLowerCase()).toContain("charger");
+            expect(report.itemName.toLowerCase()).toContain("botol");
         }
     });
 

@@ -159,3 +159,7 @@ Aset ber-hash di `dist/client/assets` bersifat immutable; path lain jatuh ke `in
 Container menggunakan `/app/data/report-photos`. Mount volume persisten (mis. `geolof-photos:/app/data/report-photos`) yang dapat ditulis oleh pengguna `node`. Mount ini tetap diperlukan bila root filesystem container read-only. Cadangkan direktori foto bersama database; backup database sendiri hanya menyimpan referensi file.
 
 Jalankan `pnpm db:deploy` sebelum menjalankan versi API ini. Foto baru dan penggantian foto memakai penyimpanan lokal tanpa kredensial eksternal. Referensi eksternal lama dipertahankan untuk kompatibilitas dan tidak disalin otomatis; mengganti foto lama melalui formulir edit akan mengalihkan laporan itu ke penyimpanan lokal.
+
+## Data demo
+
+`pnpm db:seed` selalu mengisi kategori dan lokasi. Sembilan laporan contoh (satu per titik kampus: Fasilkom Gedung Baru, Musholla FMIPA, Indomaret FMIPA, Pusgiwa, Kantin Spirit PNJ, Taman FEB, Kopi Janji Jiwa FISIP, parkiran Gedung Lama Fasilkom, dan Stasiun UI) hanya dibuat saat `NODE_ENV` bukan `production`. Untuk menyertakannya di produksi, set `SEED_DEMO_REPORTS=true`. Seed ulang menghapus lalu membuat ulang baris demo berdasarkan id tetap, sehingga perubahan pada fixture selalu menggantikan data lama.

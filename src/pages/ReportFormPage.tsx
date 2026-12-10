@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Marker } from "react-map-gl/maplibre";
+import { type MapRef, Marker } from "react-map-gl/maplibre";
 import {
     Link,
     useLocation,
@@ -28,6 +28,11 @@ import {
 import { inCampusView } from "../lib/campus-places";
 import { toE164 } from "../lib/contact";
 import { todayIso } from "../lib/dates";
+import {
+    GeolocationError,
+    geolocationMessage,
+    requestPosition,
+} from "../lib/geolocation";
 import { coordinates, pointFromSearch } from "../lib/map-links";
 import { mapHome } from "../lib/map-settings";
 import { CONTACT_METHODS, contactOf } from "../lib/options";
@@ -134,6 +139,12 @@ function ReportForm() {
         presetPoint?.longitude.toFixed(6) ?? "",
     );
     const [coordinateIssue, setCoordinateIssue] = useState("");
+    const [pickerMap, setPickerMap] = useState<MapRef | null>(null);
+    const [locating, setLocating] = useState(false);
+    const [locationNote, setLocationNote] = useState<{
+        tone: "status" | "danger";
+        text: string;
+    } | null>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [categories, setCategories] = useState<CategoryView[]>([]);
     const [categoryError, setCategoryError] = useState(false);
@@ -266,6 +277,44 @@ function ReportForm() {
     const isOtherCategory = selectedCategory?.slug === "other";
     const contact = contactOf(form.contactMethod);
     const coordinatePoint = coordinates(longitude, latitude);
+
+    /* The browser may resolve this from GPS, Wi-Fi, or a network estimate.
+     * The result only prefills the pin so the reporter can confirm it. */
+    async function locateMe() {
+        setLocating(true);
+        setLocationNote(null);
+
+        try {
+            const position = await requestPosition();
+            const next = {
+                longitude: position.longitude,
+                latitude: position.latitude,
+            };
+            setLatitude(next.latitude.toFixed(6));
+            setLongitude(next.longitude.toFixed(6));
+            setCoordinateIssue("");
+            pickerMap?.flyTo({
+                center: [next.longitude, next.latitude],
+                zoom: 17,
+                duration: 800,
+            });
+            setLocationNote({
+                tone: "status",
+                text: `Lokasi ditemukan (akurasi ±${Math.round(position.accuracy)} m). Periksa titiknya sebelum mengirim.`,
+            });
+        } catch (error: unknown) {
+            const reason =
+                error instanceof GeolocationError
+                    ? error.reason
+                    : ("unavailable" as const);
+            setLocationNote({
+                tone: "danger",
+                text: geolocationMessage[reason],
+            });
+        } finally {
+            setLocating(false);
+        }
+    }
 
     function update(name: keyof ReportFormValues, value: string) {
         setForm((current) => ({ ...current, [name]: value }));
@@ -569,6 +618,7 @@ function ReportForm() {
                                         : mapHome
                                 }
                                 embedded
+                                onReady={setPickerMap}
                                 onPick={(next) => {
                                     setLatitude(next.latitude.toFixed(6));
                                     setLongitude(next.longitude.toFixed(6));
@@ -619,6 +669,34 @@ function ReportForm() {
                                     }
                                 />
                             </Field>
+                        </div>
+                        <div className={styles.locationRow}>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={locating}
+                                onClick={() => {
+                                    void locateMe();
+                                }}
+                            >
+                                {locating
+                                    ? "Mencari lokasi…"
+                                    : "Gunakan lokasi saya"}
+                            </Button>
+                            {locationNote ? (
+                                <p
+                                    className={styles.hint}
+                                    role={
+                                        locationNote.tone === "danger"
+                                            ? "alert"
+                                            : "status"
+                                    }
+                                    data-tone={locationNote.tone}
+                                >
+                                    {locationNote.text}
+                                </p>
+                            ) : null}
                         </div>
                         {coordinatePoint ? (
                             <>
