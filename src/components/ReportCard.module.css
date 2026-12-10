@@ -67,6 +67,9 @@
     font-size: var(--text-sm);
 }
 
-.category {
+.metadata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     margin-top: auto;
 }

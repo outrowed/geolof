@@ -35,7 +35,7 @@ The database stores:
 
 Sessions last eight hours and can be revoked immediately by deleting their row. `GET /api/v1/auth/logout` removes the current session and cookie, then redirects the browser to `${CAS_BASE}/logout?url=...`. CAS clears its ticket-granting session and returns to `/account?loggedout=1`. The browser may briefly show CAS's logout page before following its refresh. Signing out of Geolof therefore signs out of SSO UI as well.
 
-Report ownership is stored in `reports.owner_id`. Only `POST /api/v1/reports` requires a session; the owner is taken from the session, never from the request body. Existing reports may have no owner.
+Report ownership is stored in `reports.owner_id`. Publishing, editing, changing status, and accessing My Reports require a session. The owner is taken from the session, never from the request body. Existing reports may have no owner.
 
 ## Configuration
 
@@ -50,7 +50,7 @@ When using `pnpm preview:serve` on `http://localhost:8080`, start the API with `
 
 ## Frontend
 
-`/account` shows the current session and provides **Masuk dengan SSO UI** and **Keluar dari SSO UI**. `/new` requires a session before the unified public report form is rendered, including its optional map pin.
+`/account` shows the current session and provides **Masuk dengan SSO UI** and **Keluar dari SSO UI**. `/new` requires a session before the unified public report form is rendered, including its optional map pin. **Laporan saya** opens `/account/reports`; a visitor who signs in from that page returns there directly.
 
 ## Tests
 

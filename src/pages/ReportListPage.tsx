@@ -8,11 +8,18 @@ import { ReportCard } from "../components/ReportCard";
 import surface from "../components/Surface.module.css";
 import type {
     CategoryView,
+    OwnedReportSummary,
     Pagination,
-    ReportSummary,
+    ReportStatus,
     ReportType,
 } from "../lib/api";
-import { ApiError, fetchCategories, fetchReports } from "../lib/api";
+import {
+    ApiError,
+    fetchCategories,
+    fetchOwnedReports,
+    fetchReports,
+    ssoLoginHref,
+} from "../lib/api";
 import type { SelectOption } from "../lib/options";
 import { REPORT_TYPES, toCategoryOptions } from "../lib/options";
 
@@ -23,7 +30,7 @@ interface Filters {
     type: ReportType | "";
     category: string;
     area: string;
-    status: "" | "ACTIVE" | "COMPLETED";
+    status: "" | ReportStatus;
 }
 
 const initialFilters: Filters = {
@@ -36,20 +43,29 @@ const initialFilters: Filters = {
 
 const PAGE_SIZE = 12;
 
-export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
-    const [reports, setReports] = useState<ReportSummary[]>([]);
+export function ReportListPage({
+    lostOnly = false,
+    ownerOnly = false,
+}: {
+    lostOnly?: boolean;
+    ownerOnly?: boolean;
+}) {
+    const [reports, setReports] = useState<OwnedReportSummary[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [page, setPage] = useState(1);
     const [status, setStatus] = useState<"loading" | "ready" | "error">(
         "loading",
     );
     const [errorMessage, setErrorMessage] = useState("");
+    const [sessionExpired, setSessionExpired] = useState(false);
     const [filters, setFilters] = useState<Filters>(initialFilters);
     const [categories, setCategories] = useState<CategoryView[]>([]);
 
     useEffect(() => {
-        document.title = "Laporan · Geolof";
-    }, []);
+        document.title = ownerOnly
+            ? "Laporan saya · Geolof"
+            : "Laporan · Geolof";
+    }, [ownerOnly]);
 
     // Reference data drives the filter options, so it always matches the API.
     useEffect(() => {
@@ -86,19 +102,35 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
             setStatus("loading");
 
             try {
-                const result = await fetchReports(
-                    {
-                        q: filters.q,
-                        type: lostOnly ? "LOST" : filters.type,
-                        category: filters.category,
-                        area: filters.area,
-                        status: filters.status || undefined,
-                        page,
-                        limit: PAGE_SIZE,
-                    },
-                    signal,
-                );
+                const requestFilters = {
+                    q: filters.q,
+                    type: lostOnly ? "LOST" : filters.type,
+                    category: filters.category,
+                    area: filters.area,
+                    page,
+                    limit: PAGE_SIZE,
+                } as const;
+                const result = ownerOnly
+                    ? await fetchOwnedReports(
+                          {
+                              ...requestFilters,
+                              status: filters.status || undefined,
+                          },
+                          signal,
+                      )
+                    : await fetchReports(
+                          {
+                              ...requestFilters,
+                              status:
+                                  filters.status === "COMPLETED"
+                                      ? "COMPLETED"
+                                      : undefined,
+                          },
+                          signal,
+                      );
+                if (signal.aborted) return;
 
+                setSessionExpired(false);
                 setReports(result.data);
                 setPagination(result.pagination);
                 setStatus("ready");
@@ -107,15 +139,24 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                     return;
                 }
 
+                const expired =
+                    ownerOnly &&
+                    error instanceof ApiError &&
+                    error.status === 401;
+                setSessionExpired(expired);
+                setReports([]);
+                setPagination(null);
                 setErrorMessage(
-                    error instanceof ApiError
-                        ? error.message
-                        : "Gagal memuat laporan.",
+                    expired
+                        ? "Sesi berakhir. Masuk kembali untuk melihat laporanmu."
+                        : error instanceof ApiError
+                          ? error.message
+                          : "Gagal memuat laporan.",
                 );
                 setStatus("error");
             }
         },
-        [filters, page, lostOnly],
+        [filters, page, lostOnly, ownerOnly],
     );
 
     useEffect(() => {
@@ -162,27 +203,41 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                 <Container>
                     <div className={styles.heroInner}>
                         <div>
-                            <p className={styles.eyebrow}>Direktori kampus</p>
+                            <p className={styles.eyebrow}>
+                                {ownerOnly ? "Akun Geolof" : "Direktori kampus"}
+                            </p>
                             <h1>
-                                {lostOnly
-                                    ? "Daftar barang hilang"
-                                    : "Semua laporan"}
+                                {ownerOnly
+                                    ? "Laporan saya"
+                                    : lostOnly
+                                      ? "Daftar barang hilang"
+                                      : "Semua laporan"}
                             </h1>
                             <p className={styles.heroSub}>
-                                {lostOnly
-                                    ? "Telusuri barang yang dilaporkan hilang di Fasilkom UI."
-                                    : "Telusuri laporan barang hilang dan temuan di Fasilkom UI."}
+                                {ownerOnly
+                                    ? "Lihat dan kelola laporan barang hilang dan temuan yang kamu buat."
+                                    : lostOnly
+                                      ? "Telusuri barang yang dilaporkan hilang di Fasilkom UI."
+                                      : "Telusuri laporan barang hilang dan temuan di Fasilkom UI."}
                             </p>
                             <div className={styles.heroActions}>
                                 <Button
                                     as={Link}
-                                    to="/new?type=LOST"
-                                    variant="red"
+                                    to={ownerOnly ? "/new" : "/new?type=LOST"}
+                                    variant={ownerOnly ? "light" : "red"}
                                 >
-                                    Laporkan barang hilang
+                                    {ownerOnly
+                                        ? "Buat laporan"
+                                        : "Laporkan barang hilang"}
                                 </Button>
-                                <Button as={Link} to="/map" variant="light">
-                                    Lihat peta
+                                <Button
+                                    as={Link}
+                                    to={ownerOnly ? "/account" : "/map"}
+                                    variant="light"
+                                >
+                                    {ownerOnly
+                                        ? "Kembali ke akun"
+                                        : "Lihat peta"}
                                 </Button>
                             </div>
                         </div>
@@ -272,9 +327,16 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                                 updateFilter("status", event.target.value)
                             }
                         >
-                            <option value="">Semua status aktif</option>
-                            <option value="ACTIVE">Aktif</option>
+                            <option value="">
+                                {ownerOnly ? "Semua status" : "Aktif"}
+                            </option>
+                            {ownerOnly ? (
+                                <option value="ACTIVE">Aktif</option>
+                            ) : null}
                             <option value="COMPLETED">Selesai</option>
+                            {ownerOnly ? (
+                                <option value="RETRACTED">Ditarik</option>
+                            ) : null}
                         </Select>
                     </Field>
 
@@ -313,9 +375,19 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                     <div className={`${surface.surface} ${styles.empty}`}>
                         <h2>Gagal memuat laporan</h2>
                         <p role="alert">{errorMessage}</p>
-                        <Button variant="blue" onClick={retry}>
-                            Coba lagi
-                        </Button>
+                        {sessionExpired ? (
+                            <Button
+                                as="a"
+                                href={ssoLoginHref("my-reports")}
+                                variant="blue"
+                            >
+                                Masuk dengan SSO UI
+                            </Button>
+                        ) : (
+                            <Button variant="blue" onClick={retry}>
+                                Coba lagi
+                            </Button>
+                        )}
                     </div>
                 ) : null}
 
@@ -331,10 +403,15 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
 
                 {status === "ready" && reports.length === 0 ? (
                     <div className={`${surface.surface} ${styles.empty}`}>
-                        <h2>Tidak ada laporan yang cocok</h2>
+                        <h2>
+                            {ownerOnly && !hasFilters
+                                ? "Belum ada laporan"
+                                : "Tidak ada laporan yang cocok"}
+                        </h2>
                         <p>
-                            Coba kata kunci lain atau hapus filter. Jika barang
-                            belum terdaftar, kamu bisa membuat laporan.
+                            {ownerOnly && !hasFilters
+                                ? "Laporan yang kamu buat akan muncul di sini."
+                                : "Coba kata kunci lain atau hapus filter. Jika barang belum terdaftar, kamu bisa membuat laporan."}
                         </p>
                         <Button as={Link} to="/new" variant="blue">
                             Laporkan barang

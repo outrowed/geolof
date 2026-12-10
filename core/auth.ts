@@ -19,10 +19,21 @@ const FLOW_LIFETIME_MS = 10 * 60 * 1000;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const CALLBACK = "/api/v1/auth/cas/callback";
 
-function reportPoint(next: string, lng: unknown, lat: unknown) {
+type LoginDestination = "account" | "my-reports" | "report" | "found";
+
+function isLoginDestination(value: unknown): value is LoginDestination {
+    return (
+        value === "account" ||
+        value === "my-reports" ||
+        value === "report" ||
+        value === "found"
+    );
+}
+
+function reportPoint(next: LoginDestination, lng: unknown, lat: unknown) {
     const decimal = /^-?\d{1,3}(?:\.\d{1,6})?$/u;
     if (
-        next === "account" ||
+        (next !== "report" && next !== "found") ||
         typeof lng !== "string" ||
         typeof lat !== "string" ||
         !decimal.test(lng) ||
@@ -116,7 +127,7 @@ export function createAuth({
 
     function serviceUrl(
         state: string,
-        next: "report" | "found" | "account",
+        next: LoginDestination,
         point: ReturnType<typeof reportPoint>,
     ) {
         const service = new URL(CALLBACK, publicOrigin);
@@ -131,12 +142,9 @@ export function createAuth({
 
     authRouter.get("/login", (request, response) => {
         const state = randomToken();
-        const next =
-            request.query.next === "found"
-                ? "found"
-                : request.query.next === "report"
-                  ? "report"
-                  : "account";
+        const next = isLoginDestination(request.query.next)
+            ? request.query.next
+            : "account";
         response.cookie(flowCookie, state, {
             ...cookieOptions,
             maxAge: FLOW_LIFETIME_MS,
@@ -164,7 +172,7 @@ export function createAuth({
             typeof ticket !== "string" ||
             !ticket ||
             ticket.length > 2048 ||
-            (next !== "report" && next !== "found" && next !== "account")
+            !isLoginDestination(next)
         ) {
             response.redirect(303, "/account?error=expired");
             return;
@@ -192,6 +200,13 @@ export function createAuth({
                 ...cookieOptions,
                 maxAge: SESSION_LIFETIME_MS,
             });
+            if (next === "account" || next === "my-reports") {
+                response.redirect(
+                    303,
+                    next === "account" ? "/account" : "/account/reports",
+                );
+                return;
+            }
             const destination = new URLSearchParams({
                 type: next === "found" ? "FOUND" : "LOST",
             });
@@ -199,10 +214,7 @@ export function createAuth({
                 destination.set("lng", point.lng);
                 destination.set("lat", point.lat);
             }
-            response.redirect(
-                303,
-                next === "account" ? "/account" : `/new?${destination}`,
-            );
+            response.redirect(303, `/new?${destination}`);
         } catch {
             response.redirect(303, "/account?error=unavailable");
         }

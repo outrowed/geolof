@@ -344,6 +344,10 @@ Status valid `ACTIVE`, `COMPLETED`, dan `RETRACTED`. Penarikan wajib menyertakan
 
 Laporan selesai tersembunyi dari daftar/peta default dan detail publik tetap tersedia. Laporan yang ditarik tersembunyi dari daftar, peta, dan detail publik; pemilik tetap dapat mengaksesnya lewat `/manage`. Alasan tidak pernah dikirim di daftar atau rute detail publik. Kegagalan ownership berjawab `404`, sesi hilang `401`, origin tidak cocok `403`, body tidak valid `400`.
 
+### `GET /account/reports`
+
+Daftar pribadi milik akun yang sedang masuk. Filter dan pagination sama seperti `GET /reports`, tetapi tanpa filter `status` hasil mencakup semua status. Filter `status=ACTIVE`, `COMPLETED`, atau `RETRACTED` dapat digunakan. Ringkasan laporan tidak memuat alasan penarikan; pemilik dapat melihat alasan di `GET /reports/:id/manage`. Sesi yang tidak valid mendapat `401`.
+
 ### `GET /categories`
 
 Mengambil kategori yang valid untuk filter dan form laporan. Endpoint ini mencegah frontend menyimpan daftar kategori sendiri yang dapat berbeda dari database.

@@ -108,6 +108,37 @@ describe("CAS identity parser", () => {
 });
 
 describe("SSO UI CAS2 sign-in", () => {
+    it("returns a My Reports sign-in to the private directory without map parameters", async () => {
+        const login = await fetch(
+            `${apiBase}/auth/login?next=my-reports&lng=106.828700&lat=-6.364500`,
+            { redirect: "manual" },
+        );
+        expect(login.status).toBe(302);
+        const loginUrl = new URL(login.headers.get("location") ?? "");
+        const service = new URL(loginUrl.searchParams.get("service") ?? "");
+        expect(service.searchParams.get("next")).toBe("my-reports");
+        expect(service.searchParams.has("lng")).toBe(false);
+        expect(service.searchParams.has("lat")).toBe(false);
+
+        service.searchParams.set("ticket", "ticket-ok");
+        const flow = cookie(login.headers, "geolof_cas");
+        const callback = await fetch(
+            `${apiBase}/auth/cas/callback${service.search}`,
+            {
+                redirect: "manual",
+                headers: { Cookie: `geolof_cas=${flow}` },
+            },
+        );
+        expect(callback.status).toBe(303);
+        expect(callback.headers.get("location")).toBe("/account/reports");
+        const session = cookie(callback.headers, "geolof_session");
+        const me = await fetch(`${apiBase}/auth/me`, {
+            headers: { Cookie: `geolof_session=${session}` },
+        });
+        const account = (await me.json()) as { data: { id: string } };
+        userId = account.data.id;
+    });
+
     it("accepts any SSO UI account, creates one local account, and guards report publishing", async () => {
         const login = await fetch(
             `${apiBase}/auth/login?next=report&lng=106.828700&lat=-6.364500`,

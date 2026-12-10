@@ -12,11 +12,13 @@ import type {
     CategoryView,
     LocationView,
     ManagedReportView,
+    OwnedReportSummaryView,
     ReportDetailView,
     ReportPageView,
 } from "./types.js";
 import type {
     CreateReportInput,
+    ListOwnedReportsQuery,
     ListReportsQuery,
     UpdateReportStatusInput,
 } from "./validation.js";
@@ -43,19 +45,15 @@ export function findLocations(): Promise<LocationView[]> {
         .then(toLocationList);
 }
 
-export async function findReportPage({
+function buildReportFilter({
     q,
     type,
     category,
     area,
     location,
     hasCoordinates,
-    status,
-    page,
-    limit,
-}: ListReportsQuery): Promise<ReportPageView> {
-    const where: Prisma.ReportWhereInput = {
-        status: status ?? "ACTIVE",
+}: ListOwnedReportsQuery): Prisma.ReportWhereInput {
+    return {
         ...(type ? { reportType: type } : {}),
         ...(q ? { itemName: { contains: q, mode: "insensitive" } } : {}),
         ...(category ? { category: { slug: category } } : {}),
@@ -67,13 +65,46 @@ export async function findReportPage({
             ? { latitude: { not: null }, longitude: { not: null } }
             : {}),
     };
+}
 
+export function findReportPage(
+    query: ListReportsQuery,
+): Promise<ReportPageView> {
+    const where = {
+        ...buildReportFilter(query),
+        status: query.status ?? "ACTIVE",
+    };
+    return readReportPage(query, where, toReportSummary);
+}
+
+export function findOwnedReportPage(
+    query: ListOwnedReportsQuery,
+    ownerId: string,
+): Promise<ReportPageView<OwnedReportSummaryView>> {
+    const where = {
+        ...buildReportFilter(query),
+        ownerId,
+        ...(query.status ? { status: query.status } : {}),
+    };
+    return readReportPage(query, where, (report) => ({
+        ...toReportSummary(report),
+        status: report.status,
+    }));
+}
+
+async function readReportPage<T>(
+    { page, limit }: Pick<ListReportsQuery, "page" | "limit">,
+    where: Prisma.ReportWhereInput,
+    present: (
+        report: Prisma.ReportGetPayload<{ include: typeof reportInclude }>,
+    ) => T,
+): Promise<ReportPageView<T>> {
     const [totalItems, reports] = await prisma.$transaction([
         prisma.report.count({ where }),
         prisma.report.findMany({
             where,
             include: reportInclude,
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             skip: (page - 1) * limit,
             take: limit,
         }),
@@ -82,7 +113,7 @@ export async function findReportPage({
     const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
 
     return {
-        data: reports.map(toReportSummary),
+        data: reports.map(present),
         pagination: {
             page,
             limit,

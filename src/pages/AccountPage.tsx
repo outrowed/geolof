@@ -55,6 +55,13 @@ export function AccountPage() {
                                 .
                             </p>
                             <div className={styles.actions}>
+                                <Button
+                                    as={Link}
+                                    to="/account/reports"
+                                    variant="blue"
+                                >
+                                    Laporan saya
+                                </Button>
                                 <Button as={Link} to="/new">
                                     Buat laporan publik
                                 </Button>

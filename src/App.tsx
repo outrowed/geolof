@@ -4,6 +4,7 @@ import { SiteLayout } from "./components/SiteChrome";
 import { AccountPage } from "./pages/AccountPage";
 import { HomePage } from "./pages/HomePage";
 import { MapPage } from "./pages/MapPage";
+import { MyReportsPage } from "./pages/MyReportsPage";
 import { ReportDetailPage } from "./pages/ReportDetailPage";
 import { ReportFormPage } from "./pages/ReportFormPage";
 import { ReportListPage } from "./pages/ReportListPage";
@@ -37,6 +38,7 @@ export function App() {
             </Route>
             <Route element={<SiteLayout />}>
                 <Route path="/account" element={<AccountPage />} />
+                <Route path="/account/reports" element={<MyReportsPage />} />
                 <Route path="/reports" element={<ReportListPage lostOnly />} />
                 <Route path="/report/:id" element={<ReportDetailPage />} />
                 <Route path="/new" element={<ReportFormPage />} />

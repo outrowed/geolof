@@ -134,6 +134,10 @@ export const listReportsQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(50).default(12),
 });
 
+export const listOwnedReportsQuerySchema = listReportsQuerySchema.extend({
+    status: z.enum(["ACTIVE", "COMPLETED", "RETRACTED"]).optional(),
+});
+
 export type ReportType = z.infer<typeof reportTypeSchema>;
 
 export type ContactMethod = z.infer<typeof contactMethodSchema>;
@@ -145,3 +149,4 @@ export type UpdateReportStatusInput = z.infer<typeof updateReportStatusSchema>;
 export type ReportIdParams = z.infer<typeof reportIdSchema>;
 
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>;
+export type ListOwnedReportsQuery = z.infer<typeof listOwnedReportsQuerySchema>;

@@ -17,7 +17,7 @@ export function SiteLayout({ fullBleed = false }: { fullBleed?: boolean }) {
                 <NavLink to="/reports" end className={styles.tab}>
                     Laporan
                 </NavLink>
-                <NavLink to="/account" end className={styles.tab}>
+                <NavLink to="/account" className={styles.tab}>
                     Akun
                 </NavLink>
             </nav>

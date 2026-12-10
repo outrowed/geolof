@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { ReportSummary } from "../lib/api";
+import type { OwnedReportSummary } from "../lib/api";
 import { formatTimestamp } from "../lib/dates";
 import { Badge, MetadataBadge } from "./Badge";
 import styles from "./ReportCard.module.css";
 import surface from "./Surface.module.css";
 
 interface ReportCardProps {
-    report: ReportSummary;
+    report: OwnedReportSummary;
 }
 
 export function ReportCard({ report }: ReportCardProps) {
@@ -56,8 +56,14 @@ export function ReportCard({ report }: ReportCardProps) {
                     </time>
                 </div>
 
-                <div className={styles.category}>
+                <div className={styles.metadata}>
                     <MetadataBadge>{report.category.name}</MetadataBadge>
+                    {report.status === "COMPLETED" ? (
+                        <MetadataBadge>Selesai</MetadataBadge>
+                    ) : null}
+                    {report.status === "RETRACTED" ? (
+                        <MetadataBadge>Ditarik</MetadataBadge>
+                    ) : null}
                 </div>
             </div>
         </Link>

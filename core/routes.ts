@@ -18,6 +18,7 @@ import {
     findLocationById,
     findLocations,
     findOwnedReport,
+    findOwnedReportPage,
     findReportById,
     findReportPage,
     updateOwnedReport,
@@ -27,6 +28,7 @@ import type { FieldIssue } from "./types.js";
 import { photoError, uploadPhoto } from "./uploads.js";
 import {
     createReportSchema,
+    listOwnedReportsQuerySchema,
     listReportsQuerySchema,
     reportIdSchema,
     updateReportSchema,
@@ -149,6 +151,7 @@ export function createApiRouter(options: AuthOptions) {
     return Router()
         .use("/auth", auth.authRouter)
         .use(publicRoutes)
+        .get("/account/reports", auth.requireAccount, listOwnedReports)
         .post(
             "/reports",
             auth.requireAccount,
@@ -170,6 +173,26 @@ export function createApiRouter(options: AuthOptions) {
             auth.requireOrigin,
             changeReportStatus,
         );
+}
+
+function listOwnedReports(
+    request: Request,
+    response: Response<unknown, { ownerId: string }>,
+) {
+    response.set("Cache-Control", "private, no-store");
+    const query = parseOrRespond(
+        listOwnedReportsQuerySchema,
+        request.query,
+        response,
+    );
+    if (!query) return;
+
+    findOwnedReportPage(query, response.locals.ownerId)
+        .then((page) => response.status(200).json(page))
+        .catch((error: unknown) => {
+            console.error("Failed to load owned reports", error);
+            response.status(500).json(internalError());
+        });
 }
 
 function manageReport(

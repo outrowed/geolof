@@ -55,6 +55,11 @@ export interface ManagedReportView extends Omit<ReportDetailView, "status"> {
     retractionReason: string | null;
 }
 
+export interface OwnedReportSummaryView
+    extends Omit<ReportSummaryView, "status"> {
+    status: Report["status"];
+}
+
 export interface PaginationView {
     page: number;
     limit: number;
@@ -64,8 +69,8 @@ export interface PaginationView {
     hasPreviousPage: boolean;
 }
 
-export interface ReportPageView {
-    data: ReportSummaryView[];
+export interface ReportPageView<T = ReportSummaryView> {
+    data: T[];
     pagination: PaginationView;
 }
 

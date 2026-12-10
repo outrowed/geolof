@@ -51,6 +51,10 @@ export interface ReportDetail extends ReportSummary {
     publicContact: PublicContact | null;
 }
 
+export interface OwnedReportSummary extends Omit<ReportSummary, "status"> {
+    status: ReportStatus;
+}
+
 export interface ManagedReport extends Omit<ReportDetail, "status"> {
     status: ReportStatus;
     retractionReason: string | null;
@@ -65,8 +69,8 @@ export interface Pagination {
     hasPreviousPage: boolean;
 }
 
-export interface ReportPage {
-    data: ReportSummary[];
+export interface ReportPage<T = ReportSummary> {
+    data: T[];
     pagination: Pagination;
 }
 
@@ -80,6 +84,10 @@ export interface ReportFilters {
     page?: number;
     limit?: number;
 }
+
+type OwnedReportFilters = Omit<ReportFilters, "status"> & {
+    status?: ReportStatus;
+};
 
 export interface CreateReportInput {
     reportType: ReportType;
@@ -155,7 +163,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return payload as T;
 }
 
-function buildQuery(filters: ReportFilters): string {
+function buildQuery(filters: OwnedReportFilters): string {
     const params = new URLSearchParams();
 
     if (filters.q) {
@@ -201,6 +209,13 @@ export async function fetchReports(
         data: payload.data ?? [],
         pagination: payload.pagination,
     };
+}
+
+export async function fetchOwnedReports(
+    filters: OwnedReportFilters = {},
+    signal?: AbortSignal,
+): Promise<ReportPage<OwnedReportSummary>> {
+    return request(`/account/reports?${buildQuery(filters)}`, { signal });
 }
 
 export async function fetchMapReports(
@@ -342,11 +357,11 @@ export interface Account {
 }
 
 export function ssoLoginHref(
-    next: "account" | "report" | "found" = "account",
+    next: "account" | "my-reports" | "report" | "found" = "account",
     point?: MapPoint | null,
 ) {
     const params = new URLSearchParams({ next });
-    if (next !== "account" && point) {
+    if ((next === "report" || next === "found") && point) {
         params.set("lng", point.longitude.toFixed(6));
         params.set("lat", point.latitude.toFixed(6));
     }
