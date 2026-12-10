@@ -32,11 +32,13 @@ export function MapOverlay({
     label,
     onDismiss,
     children,
+    className,
 }: {
     anchor: ScreenPoint;
     label: string;
     onDismiss: (restoreFocus: boolean) => void;
     children: ReactNode;
+    className?: string;
 }) {
     const panel = useRef<HTMLDivElement>(null);
 
@@ -89,7 +91,7 @@ export function MapOverlay({
 
     return (
         <div
-            className={styles.overlay}
+            className={[styles.overlay, className].filter(Boolean).join(" ")}
             role="dialog"
             aria-label={label}
             tabIndex={-1}

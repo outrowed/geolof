@@ -101,21 +101,25 @@
 .mapHint {
     position: absolute;
     inset-inline-start: var(--layout-gutter);
-    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-    display: grid;
-    justify-items: start;
-    gap: var(--space-1);
-    max-width: calc(100% - 2 * var(--layout-gutter));
-    padding: var(--space-2);
+    bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+    max-width: min(24rem, calc(100% - 2 * var(--layout-gutter)));
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-control);
     background: var(--color-heading);
     color: var(--color-on-primary);
-    --focus-color: var(--color-focus-inverse);
     font-size: var(--text-xs);
+    pointer-events: none;
 }
 
-@media (max-width: 40rem) {
-    .mapHint span {
-        display: none;
-    }
+.contextPoint {
+    display: block;
+    width: 1rem;
+    aspect-ratio: 1;
+    border: 3px solid var(--color-surface);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+    box-shadow:
+        0 0 0 2px var(--color-primary),
+        var(--shadow-raised);
 }

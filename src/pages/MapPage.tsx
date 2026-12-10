@@ -4,7 +4,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { GeoMap } from "../components/GeoMap";
 import { MapCategoryIcon } from "../components/MapCategoryIcon";
-import { MapOverlay, type ScreenPoint } from "../components/MapOverlay";
+import { MapContextMenu } from "../components/MapContextMenu";
+import type { ScreenPoint } from "../components/MapOverlay";
 import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
 import type { ReportSummary } from "../lib/api";
@@ -16,7 +17,6 @@ import {
     mapLink,
     osmLink,
     pointFromSearch,
-    reportAtPoint,
 } from "../lib/map-links";
 import { mapHome, showCampus } from "../lib/map-settings";
 import { reportTypeLabel } from "../lib/options";
@@ -37,7 +37,6 @@ export function MapPage() {
         point: MapPoint;
         anchor: ScreenPoint;
     } | null>(null);
-    const menuButton = useRef<HTMLButtonElement>(null);
     const lastButton = useRef<HTMLButtonElement | null>(null);
     const selected =
         reports.find(
@@ -73,6 +72,30 @@ export function MapPage() {
         return () => request.abort();
     }, [request]);
 
+    useEffect(() => {
+        if (!map) return;
+        const canvas = map.getCanvas();
+        function openMenu(event: KeyboardEvent) {
+            if (
+                event.key !== "ContextMenu" &&
+                !(event.shiftKey && event.key === "F10")
+            )
+                return;
+            event.preventDefault();
+            if (!map) return;
+            const { clientWidth, clientHeight } = map.getContainer();
+            const anchor = { x: clientWidth / 2, y: clientHeight / 2 };
+            const point = map.unproject([anchor.x, anchor.y]).wrap();
+            setSelectedId(null);
+            setMenu({
+                point: { longitude: point.lng, latitude: point.lat },
+                anchor,
+            });
+        }
+        canvas.addEventListener("keydown", openMenu);
+        return () => canvas.removeEventListener("keydown", openMenu);
+    }, [map]);
+
     return (
         <div className={styles.map}>
             <div className={styles.viewer}>
@@ -85,6 +108,19 @@ export function MapPage() {
                         setMenu({ point, anchor });
                     }}
                 >
+                    {menu ? (
+                        <Marker
+                            longitude={menu.point.longitude}
+                            latitude={menu.point.latitude}
+                            style={{ pointerEvents: "none", zIndex: 2 }}
+                        >
+                            <span
+                                className={styles.contextPoint}
+                                data-map-point="context"
+                                aria-hidden="true"
+                            />
+                        </Marker>
+                    ) : null}
                     {reports.map((report) =>
                         report.latitude !== null &&
                         report.longitude !== null ? (
@@ -166,51 +202,19 @@ export function MapPage() {
                     ) : null}
                 </div>
             </section>
-            <div className={styles.mapHint}>
-                <span>Klik kanan untuk melaporkan barang di titik itu.</span>
-                <Button
-                    size="sm"
-                    variant="light"
-                    disabled={!map}
-                    onClick={(event) => {
-                        if (!map) return;
-                        menuButton.current = event.currentTarget;
-                        const center = map.getCenter().wrap();
-                        const container = map.getContainer();
-                        setSelectedId(null);
-                        setMenu({
-                            point: {
-                                longitude: center.lng,
-                                latitude: center.lat,
-                            },
-                            anchor: {
-                                x: container.clientWidth / 2,
-                                y: container.clientHeight / 2,
-                            },
-                        });
-                    }}
-                >
-                    Lapor di tengah peta
-                </Button>
-            </div>
+            <p className={styles.mapHint}>
+                Klik kanan / tekan lama · Shift+F10
+            </p>
             {menu ? (
-                <MapOverlay
+                <MapContextMenu
+                    point={menu.point}
                     anchor={menu.anchor}
-                    label="Aksi peta"
                     onDismiss={(restoreFocus) => {
                         setMenu(null);
-                        if (restoreFocus) menuButton.current?.focus();
+                        if (restoreFocus)
+                            map?.getCanvas().focus({ preventScroll: true });
                     }}
-                >
-                    <Button
-                        as={Link}
-                        to={reportAtPoint(menu.point)}
-                        size="sm"
-                        variant="blue"
-                    >
-                        Laporkan barang hilang di sini
-                    </Button>
-                </MapOverlay>
+                />
             ) : null}
             {active && !menu ? (
                 <section

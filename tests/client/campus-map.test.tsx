@@ -6,7 +6,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { campusPlaces, inCampusView } from "../../src/lib/campus-places";
 
-const camera = vi.hoisted(() => ({ jumpTo: vi.fn() }));
+const camera = vi.hoisted(() => ({
+    jumpTo: vi.fn(),
+    getCanvas: () => document.querySelector<HTMLCanvasElement>("canvas"),
+    getContainer: () => ({ clientWidth: 800, clientHeight: 600 }),
+    unproject: vi.fn(() => ({ wrap: () => ({ lng: 106.83, lat: -6.36 }) })),
+}));
 vi.mock("../../src/lib/api", async (load) => ({
     ...(await load<typeof import("../../src/lib/api")>()),
     fetchMapReports: async () => [],
@@ -28,6 +33,7 @@ vi.mock("../../src/components/GeoMap", () => ({
                 data-testid="campus-map"
                 data-view={JSON.stringify(initialView)}
             >
+                <canvas tabIndex={0} />
                 {children}
             </div>
         );
@@ -79,4 +85,19 @@ it("places every sourced landmark inside the displayed campus area", () => {
     expect(campusPlaces).toHaveLength(5);
     expect(campusPlaces.every(inCampusView)).toBe(true);
     expect(inCampusView({ longitude: 106.845, latitude: -6.21 })).toBe(false);
+});
+
+it("opens the context menu with Shift+F10 without moving the camera", async () => {
+    preview("/map");
+    const canvas = camera.getCanvas();
+    if (!canvas) throw new Error("Map canvas is missing");
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "F10", shiftKey: true });
+    expect(camera.unproject).toHaveBeenCalledWith([400, 300]);
+    expect(camera.jumpTo).not.toHaveBeenCalled();
+    expect(
+        await screen.findByRole("dialog", { name: "Aksi peta" }),
+    ).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(canvas);
 });

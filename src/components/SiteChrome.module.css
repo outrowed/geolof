@@ -57,5 +57,5 @@
 }
 
 .mapAction {
-    bottom: calc(var(--space-12) + env(safe-area-inset-bottom));
+    bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
 }

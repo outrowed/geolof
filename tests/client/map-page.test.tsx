@@ -242,7 +242,20 @@ it("offers a prefilled lost report where the visitor right-clicks", async () => 
     fireEvent.contextMenu(
         await screen.findByRole("button", { name: "Permukaan peta uji" }),
     );
+    expect(
+        screen.queryByRole("button", { name: "Lapor di tengah peta" }),
+    ).toBeNull();
+    expect(screen.getByText(/Klik kanan.*Shift\+F10/)).toBeTruthy();
+    expect(screen.getByTestId("map-marker").getAttribute("data-lng")).toBe(
+        "106.8287",
+    );
+    expect(screen.getByTestId("map-marker").getAttribute("data-lat")).toBe(
+        "-6.3645",
+    );
     const panel = screen.getByRole("dialog", { name: "Aksi peta" });
+    expect(
+        within(panel).getByRole("heading", { name: "Titik dipilih" }),
+    ).toBeTruthy();
     expect(
         within(panel)
             .getByRole("link", { name: "Laporkan barang hilang di sini" })
@@ -250,4 +263,5 @@ it("offers a prefilled lost report where the visitor right-clicks", async () => 
     ).toBe("/new?type=LOST&lng=106.828700&lat=-6.364500");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Aksi peta" })).toBeNull();
+    expect(screen.queryByTestId("map-marker")).toBeNull();
 });
