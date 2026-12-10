@@ -217,8 +217,8 @@ export function ReportListPage({
                                 {ownerOnly
                                     ? "Lihat dan kelola laporan barang hilang dan temuan yang kamu buat."
                                     : lostOnly
-                                      ? "Telusuri barang yang dilaporkan hilang di Fasilkom UI."
-                                      : "Telusuri laporan barang hilang dan temuan di Fasilkom UI."}
+                                      ? "Telusuri barang yang dilaporkan hilang di Universitas Indonesia."
+                                      : "Telusuri laporan barang hilang dan temuan di Universitas Indonesia."}
                             </p>
                             <div className={styles.heroActions}>
                                 <Button

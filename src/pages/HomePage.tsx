@@ -36,7 +36,7 @@ export function HomePage() {
                     <div className={styles.heroGrid}>
                         <div className={styles.content}>
                             <p className={styles.eyebrow}>
-                                Fasilkom UI · Universitas Indonesia
+                                Universitas Indonesia
                             </p>
 
                             <h1 className={styles.title}>Geolof</h1>
@@ -48,8 +48,8 @@ export function HomePage() {
                             <p className={styles.description}>
                                 Tandai titik terakhir barang terlihat, simpan
                                 detailnya, dan telusuri laporan barang hilang di
-                                lingkungan Fasilkom UI. Satu peta untuk
-                                mempertemukan barang dengan pemiliknya.
+                                lingkungan Universitas Indonesia. Satu peta
+                                untuk mempertemukan barang dengan pemiliknya.
                             </p>
 
                             <div className={styles.actions}>
