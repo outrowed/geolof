@@ -18,6 +18,22 @@ function renderMyReports(signedIn: boolean) {
             payload = {
                 data: signedIn ? { id: "owner", displayName: "Pemilik" } : null,
             };
+        if (path.endsWith("/reports/report-a"))
+            return Response.json({}, { status: 404 });
+        if (path.endsWith("/reports/report-a/manage"))
+            return Response.json({
+                data: {
+                    id: "report-a",
+                    reportType: "FOUND",
+                    status: "RETRACTED",
+                    itemName: "Botol saya",
+                    category: { id: "bottle", name: "Botol", slug: "bottle" },
+                    locationArea: "Fasilkom",
+                    imageUrl: null,
+                    createdAt: "2026-12-09T20:15:00Z",
+                    retractionReason: "Fixture",
+                },
+            });
         if (path.includes("/account/reports?")) {
             payload = {
                 data: [
@@ -95,4 +111,16 @@ it("shows private report cards and sends the status filter to the owner endpoint
             ),
         ).toBe(true),
     );
+});
+
+it("returns owner-only report details to My Reports rather than the public directory", async () => {
+    renderMyReports(true);
+    fireEvent.click(await screen.findByRole("link", { name: /Botol saya/ }));
+    await screen.findByRole("heading", { name: "Botol saya" });
+    const back = screen.getByRole("link", { name: /Kembali ke laporan saya/ });
+    expect(back.getAttribute("href")).toBe("/account/reports");
+    fireEvent.click(back);
+    expect(
+        await screen.findByRole("heading", { name: "Laporan saya" }),
+    ).toBeTruthy();
 });

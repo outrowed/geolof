@@ -8,15 +8,17 @@ import surface from "./Surface.module.css";
 
 interface ReportCardProps {
     report: OwnedReportSummary;
+    fromMyReports?: boolean;
 }
 
-export function ReportCard({ report }: ReportCardProps) {
+export function ReportCard({ report, fromMyReports = false }: ReportCardProps) {
     const [imageFailed, setImageFailed] = useState(false);
     const hasPhoto = Boolean(report.imageUrl) && !imageFailed;
 
     return (
         <Link
             to={`/report/${encodeURIComponent(report.id)}`}
+            state={fromMyReports ? { fromMyReports: true } : undefined}
             className={`${surface.surface} ${styles.card}`}
         >
             {!hasPhoto ? (

@@ -1,7 +1,12 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Marker } from "react-map-gl/maplibre";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+    Link,
+    useLocation,
+    useNavigate,
+    useSearchParams,
+} from "react-router-dom";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
 import { Input, Select, Textarea } from "../components/Control";
@@ -106,6 +111,8 @@ export function ReportFormPage() {
 function ReportForm() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const fromMyReports = state?.fromMyReports === true;
     const presetType = searchParams.get("type");
     const editId = searchParams.get("edit");
     const presetPoint = pointFromSearch(searchParams);
@@ -367,7 +374,10 @@ function ReportForm() {
                 ? await updateReport(editId, input, photo)
                 : await createReport(input, photo);
 
-            navigate(`/report/${encodeURIComponent(created.id)}`);
+            navigate(`/report/${encodeURIComponent(created.id)}`, {
+                replace: Boolean(editId),
+                state: fromMyReports ? { fromMyReports: true } : undefined,
+            });
         } catch (error: unknown) {
             setSubmitting(false);
 

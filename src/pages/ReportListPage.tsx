@@ -395,7 +395,10 @@ export function ReportListPage({
                     <ul className={styles.grid}>
                         {reports.map((report) => (
                             <li key={report.id} className={styles.gridItem}>
-                                <ReportCard report={report} />
+                                <ReportCard
+                                    report={report}
+                                    fromMyReports={ownerOnly}
+                                />
                             </li>
                         ))}
                     </ul>

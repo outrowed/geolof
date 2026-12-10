@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
@@ -26,6 +26,12 @@ export function ReportDetailPage() {
 }
 
 function ReportDetailView({ id }: { id: string | undefined }) {
+    const { state } = useLocation();
+    const fromMyReports = state?.fromMyReports === true;
+    const directory = fromMyReports ? "/account/reports" : "/reports";
+    const backLabel = fromMyReports
+        ? "Kembali ke laporan saya"
+        : "Kembali ke semua laporan";
     const [report, setReport] = useState<ReportDetail | ManagedReport | null>(
         null,
     );
@@ -96,8 +102,8 @@ function ReportDetailView({ id }: { id: string | undefined }) {
     if (status === "loading") {
         return (
             <Container narrow>
-                <Link to="/reports" className={layout.backLink}>
-                    ← Kembali ke semua laporan
+                <Link to={directory} className={layout.backLink}>
+                    ← {backLabel}
                 </Link>
                 <p className={styles.loading}>Memuat laporan…</p>
             </Container>
@@ -107,15 +113,17 @@ function ReportDetailView({ id }: { id: string | undefined }) {
     if (status === "error" || !report) {
         return (
             <Container narrow>
-                <Link to="/reports" className={layout.backLink}>
-                    ← Kembali ke semua laporan
+                <Link to={directory} className={layout.backLink}>
+                    ← {backLabel}
                 </Link>
 
                 <div className={`${surface.surface} ${styles.empty}`}>
                     <h2>Laporan tidak ditemukan</h2>
                     <p>{message}</p>
-                    <Button as={Link} to="/reports" variant="blue">
-                        Lihat semua laporan
+                    <Button as={Link} to={directory} variant="blue">
+                        {fromMyReports
+                            ? "Lihat laporan saya"
+                            : "Lihat semua laporan"}
                     </Button>
                 </div>
             </Container>
@@ -180,8 +188,8 @@ function ReportDetailView({ id }: { id: string | undefined }) {
 
     return (
         <Container narrow>
-            <Link to="/reports" className={layout.backLink}>
-                ← Kembali ke semua laporan
+            <Link to={directory} className={layout.backLink}>
+                ← {backLabel}
             </Link>
 
             <article className={`${surface.surface} ${styles.card}`}>
@@ -223,6 +231,11 @@ function ReportDetailView({ id }: { id: string | undefined }) {
                                 <Button
                                     as={Link}
                                     to={`/new?edit=${encodeURIComponent(managed.id)}`}
+                                    state={
+                                        fromMyReports
+                                            ? { fromMyReports: true }
+                                            : undefined
+                                    }
                                 >
                                     Edit laporan
                                 </Button>
