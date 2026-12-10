@@ -4,16 +4,22 @@ import { prisma } from "./db.js";
 import {
     toCategoryList,
     toLocationList,
+    toManagedReport,
     toReportDetail,
     toReportSummary,
 } from "./presenters.js";
 import type {
     CategoryView,
     LocationView,
+    ManagedReportView,
     ReportDetailView,
     ReportPageView,
 } from "./types.js";
-import type { CreateReportInput, ListReportsQuery } from "./validation.js";
+import type {
+    CreateReportInput,
+    ListReportsQuery,
+    UpdateReportStatusInput,
+} from "./validation.js";
 
 const reportInclude = {
     category: true,
@@ -44,10 +50,12 @@ export async function findReportPage({
     area,
     location,
     hasCoordinates,
+    status,
     page,
     limit,
 }: ListReportsQuery): Promise<ReportPageView> {
     const where: Prisma.ReportWhereInput = {
+        status: status ?? "ACTIVE",
         ...(type ? { reportType: type } : {}),
         ...(q ? { itemName: { contains: q, mode: "insensitive" } } : {}),
         ...(category ? { category: { slug: category } } : {}),
@@ -88,8 +96,109 @@ export async function findReportPage({
 
 export function findReportById(id: string): Promise<ReportDetailView | null> {
     return prisma.report
-        .findUnique({ where: { id }, include: reportDetailInclude })
+        .findFirst({
+            where: { id, status: { not: "RETRACTED" } },
+            include: reportDetailInclude,
+        })
         .then((report) => (report ? toReportDetail(report) : null));
+}
+
+export async function findOwnedReport(
+    id: string,
+    ownerId: string,
+): Promise<ManagedReportView | null> {
+    const report = await prisma.report.findFirst({
+        where: { id, ownerId },
+        include: reportDetailInclude,
+    });
+
+    return report ? toManagedReport(report) : null;
+}
+
+export async function updateOwnedReport(
+    id: string,
+    ownerId: string,
+    input: CreateReportInput,
+    image?: UploadedImage,
+): Promise<ManagedReportView | null> {
+    const existing = await prisma.report.findFirst({ where: { id, ownerId } });
+
+    if (!existing) return null;
+
+    const report = await prisma.report.update({
+        where: { id, ownerId },
+        data: {
+            reportType: input.reportType,
+            itemName: input.itemName,
+            categoryId: input.categoryId,
+            ...(input.categoryOther !== undefined
+                ? { categoryOther: input.categoryOther ?? null }
+                : {}),
+            description: input.description,
+            ...(input.locationArea !== undefined
+                ? { locationArea: input.locationArea }
+                : {}),
+            ...(input.locationId !== undefined
+                ? { locationId: input.locationId }
+                : {}),
+            ...(input.locationDetail !== undefined
+                ? { locationDetail: input.locationDetail }
+                : {}),
+            ...(input.latitude !== undefined
+                ? { latitude: input.latitude }
+                : {}),
+            ...(input.longitude !== undefined
+                ? { longitude: input.longitude }
+                : {}),
+            ...(input.occurredAt !== undefined
+                ? {
+                      occurredAt: input.occurredAt
+                          ? new Date(input.occurredAt)
+                          : null,
+                  }
+                : {}),
+            ...(image
+                ? { imageUrl: image.url, imagePublicId: image.publicId }
+                : {}),
+            contact: {
+                upsert: {
+                    create: {
+                        method: input.contact.method,
+                        value: input.contact.value,
+                    },
+                    update: {
+                        method: input.contact.method,
+                        value: input.contact.value,
+                    },
+                },
+            },
+        },
+        include: reportDetailInclude,
+    });
+
+    return toManagedReport(report);
+}
+
+export async function updateOwnedReportStatus(
+    id: string,
+    ownerId: string,
+    input: UpdateReportStatusInput,
+): Promise<ManagedReportView | null> {
+    const existing = await prisma.report.findFirst({ where: { id, ownerId } });
+
+    if (!existing) return null;
+
+    const report = await prisma.report.update({
+        where: { id, ownerId },
+        data: {
+            status: input.status,
+            retractionReason:
+                input.status === "RETRACTED" ? input.reason : null,
+        },
+        include: reportDetailInclude,
+    });
+
+    return toManagedReport(report);
 }
 
 export function findCategoryById(id: string): Promise<Category | null> {

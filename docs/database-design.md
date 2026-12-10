@@ -6,6 +6,7 @@ Dokumen ini mendeskripsikan desain database PostgreSQL untuk Lost and Found Webs
 
 - Akun memakai SSO UI sebagai identitas utama. Tabel `users`, `external_identities`, dan `sessions` menyimpan akun internal, tautan identitas eksternal, dan sesi yang dapat dicabut.
 - Setiap laporan memiliki tepat satu kontak publik yang dipilih pelapor. Aplikasi tidak menyimpan metode kontak tambahan yang tidak dipilih untuk ditampilkan.
+- Status laporan memakai enum `report_status` (`ACTIVE`, `COMPLETED`, `RETRACTED`). Alasan penarikan privat disimpan hanya untuk ditampilkan pada endpoint manage terautentikasi.
 - Setiap laporan dapat memiliki nol atau satu foto. File gambar disimpan di Cloudinary, sedangkan PostgreSQL hanya menyimpan referensinya.
 - Kategori disimpan sebagai tabel referensi. Area lokasi disimpan sebagai teks bebas pada `reports.location_area` (misalnya gedung, fakultas, atau jalan); detail ruangan/sublokasi opsional disimpan di `reports.location_detail`. Tabel `locations` dipertahankan untuk laporan lama dan filter legacy.
 - Nama tabel menggunakan bentuk jamak `snake_case`; nama kolom juga memakai `snake_case`. Prisma dapat memetakan nama model dan field `camelCase` memakai `@@map` dan `@map`.
@@ -28,6 +29,7 @@ Enum membuat nilai penting konsisten dan mudah dimapping ke Prisma.
 | Enum | Nilai | Digunakan oleh |
 | --- | --- | --- |
 | `report_type` | `LOST`, `FOUND` | `reports.report_type` |
+| `report_status` | `ACTIVE`, `COMPLETED`, `RETRACTED` | Siklus hidup laporan |
 | `contact_method` | `EMAIL`, `PHONE`, `WHATSAPP` | `report_contacts.method` |
 
 `LOST` berarti pemilik sedang mencari barangnya; `FOUND` berarti seseorang melaporkan barang yang telah ditemukan.
@@ -70,6 +72,8 @@ Tabel utama untuk laporan barang hilang atau ditemukan. Tabel ini tidak menyimpa
 | `location_area` | `varchar(200)` | Ya untuk data legacy; wajib untuk laporan baru | - | Deskripsi area bebas, misalnya `Gedung A Fasilkom UI`, `Fakultas Teknik`, atau `Jalan Akses UI`. |
 | `owner_id` | `uuid` | Ya | Foreign key ke `users.id`; `ON DELETE RESTRICT` | Akun yang membuat laporan. `NULL` untuk laporan lama atau seed. |
 | `report_type` | `report_type` | Tidak | - | Jenis laporan: `LOST` atau `FOUND`. |
+| `status` | `report_status` | Tidak | Default `ACTIVE` | Hanya status aktif/selesai muncul di direktori; status ditarik tersembunyi dari publik. |
+| `retraction_reason` | `varchar(500)` | Ya | - | Alasan privat yang hanya dikirim kepada pemilik melalui endpoint `/manage`. |
 | `item_name` | `varchar(100)` | Tidak | - | Nama singkat barang untuk daftar dan pencarian. |
 | `category_id` | `uuid` | Tidak | Foreign key ke `categories.id` | Kategori laporan. |
 | `category_other` | `varchar(100)` | Ya | - | Nama kategori buatan pelapor jika kategori ber-slug `other`; selain itu `NULL`. |

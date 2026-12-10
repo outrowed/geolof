@@ -30,6 +30,7 @@ export function toReportSummary(
     return {
         id: report.id,
         reportType: report.reportType,
+        status: report.status === "COMPLETED" ? "COMPLETED" : "ACTIVE",
         itemName: report.itemName,
         category: toCategory(report.category),
         location: report.location ? toLocation(report.location) : null,
@@ -54,6 +55,14 @@ export function toReportDetail(report: ReportWithContact): ReportDetailView {
         publicContact: report.contact
             ? { method: report.contact.method, value: report.contact.value }
             : null,
+    };
+}
+
+export function toManagedReport(report: ReportWithContact) {
+    return {
+        ...toReportDetail(report),
+        status: report.status,
+        retractionReason: report.retractionReason,
     };
 }
 

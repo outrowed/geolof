@@ -106,6 +106,17 @@ export const createReportSchema = z
         }
     });
 
+export const updateReportSchema = createReportSchema;
+
+export const updateReportStatusSchema = z.discriminatedUnion("status", [
+    z.object({ status: z.literal("ACTIVE") }),
+    z.object({ status: z.literal("COMPLETED") }),
+    z.object({
+        status: z.literal("RETRACTED"),
+        reason: z.string().trim().min(3).max(500),
+    }),
+]);
+
 export const reportIdSchema = z.object({ id: uuid });
 
 export const listReportsQuerySchema = z.object({
@@ -118,6 +129,7 @@ export const listReportsQuerySchema = z.object({
         .enum(["true", "false"])
         .transform((value) => value === "true")
         .optional(),
+    status: z.enum(["ACTIVE", "COMPLETED"]).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(12),
 });
@@ -127,6 +139,8 @@ export type ReportType = z.infer<typeof reportTypeSchema>;
 export type ContactMethod = z.infer<typeof contactMethodSchema>;
 
 export type CreateReportInput = z.infer<typeof createReportSchema>;
+
+export type UpdateReportStatusInput = z.infer<typeof updateReportStatusSchema>;
 
 export type ReportIdParams = z.infer<typeof reportIdSchema>;
 

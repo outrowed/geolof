@@ -23,6 +23,7 @@ interface Filters {
     type: ReportType | "";
     category: string;
     area: string;
+    status: "" | "ACTIVE" | "COMPLETED";
 }
 
 const initialFilters: Filters = {
@@ -30,6 +31,7 @@ const initialFilters: Filters = {
     type: "",
     category: "",
     area: "",
+    status: "",
 };
 
 const PAGE_SIZE = 12;
@@ -90,6 +92,7 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                         type: lostOnly ? "LOST" : filters.type,
                         category: filters.category,
                         area: filters.area,
+                        status: filters.status || undefined,
                         page,
                         limit: PAGE_SIZE,
                     },
@@ -258,6 +261,20 @@ export function ReportListPage({ lostOnly = false }: { lostOnly?: boolean }) {
                                     {option.label}
                                 </option>
                             ))}
+                        </Select>
+                    </Field>
+
+                    <Field name="filter-status" label="Status">
+                        <Select
+                            id="filter-status"
+                            value={filters.status}
+                            onChange={(event) =>
+                                updateFilter("status", event.target.value)
+                            }
+                        >
+                            <option value="">Semua status aktif</option>
+                            <option value="ACTIVE">Aktif</option>
+                            <option value="COMPLETED">Selesai</option>
                         </Select>
                     </Field>
 

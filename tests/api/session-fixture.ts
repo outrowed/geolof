@@ -29,9 +29,10 @@ export function withTestSession(
     options: RequestInit | undefined,
     session: Awaited<ReturnType<typeof createTestSession>>,
 ) {
-    if (options?.method !== "POST") return options;
-    const headers = new Headers(options.headers);
+    const headers = new Headers(options?.headers);
     headers.set("Cookie", session.cookie);
-    headers.set("Origin", testOrigin);
+    if (options?.method && ["POST", "PATCH"].includes(options.method)) {
+        headers.set("Origin", testOrigin);
+    }
     return { ...options, headers };
 }

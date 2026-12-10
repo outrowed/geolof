@@ -8,6 +8,7 @@ const API_BASE_URL: string =
     (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api/v1";
 
 export type ReportType = "LOST" | "FOUND";
+export type ReportStatus = "ACTIVE" | "COMPLETED" | "RETRACTED";
 
 export type ContactMethod = "EMAIL" | "PHONE" | "WHATSAPP";
 
@@ -26,6 +27,7 @@ export interface LocationView {
 export interface ReportSummary {
     id: string;
     reportType: ReportType;
+    status: Exclude<ReportStatus, "RETRACTED">;
     itemName: string;
     category: CategoryView;
     location: LocationView | null;
@@ -49,6 +51,11 @@ export interface ReportDetail extends ReportSummary {
     publicContact: PublicContact | null;
 }
 
+export interface ManagedReport extends Omit<ReportDetail, "status"> {
+    status: ReportStatus;
+    retractionReason: string | null;
+}
+
 export interface Pagination {
     page: number;
     limit: number;
@@ -69,6 +76,7 @@ export interface ReportFilters {
     category?: string;
     area?: string;
     hasCoordinates?: boolean;
+    status?: "ACTIVE" | "COMPLETED";
     page?: number;
     limit?: number;
 }
@@ -86,6 +94,8 @@ export interface CreateReportInput {
     occurredAt: string | null;
     contact: PublicContact;
 }
+
+export type UpdateReportInput = CreateReportInput;
 
 interface ApiErrorBody {
     error?: {
@@ -168,6 +178,10 @@ function buildQuery(filters: ReportFilters): string {
         params.set("hasCoordinates", "true");
     }
 
+    if (filters.status) {
+        params.set("status", filters.status);
+    }
+
     params.set("page", String(filters.page ?? 1));
     params.set("limit", String(filters.limit ?? 12));
 
@@ -217,6 +231,58 @@ export async function fetchReport(
         signal,
     });
 
+    return payload.data;
+}
+
+export async function fetchManagedReport(
+    id: string,
+    signal?: AbortSignal,
+): Promise<ManagedReport> {
+    const payload = await request<{ data: ManagedReport }>(
+        `/reports/${encodeURIComponent(id)}/manage`,
+        { signal },
+    );
+    return payload.data;
+}
+
+export async function updateReport(
+    id: string,
+    input: UpdateReportInput,
+    photo?: File | null,
+): Promise<ManagedReport> {
+    let body: BodyInit;
+    let headers: HeadersInit | undefined;
+    if (photo) {
+        const form = new FormData();
+        form.set("data", JSON.stringify(input));
+        form.set("photo", photo, photo.name);
+        body = form;
+    } else {
+        body = JSON.stringify(input);
+        headers = { "Content-Type": "application/json" };
+    }
+    const payload = await request<{ data: ManagedReport }>(
+        `/reports/${encodeURIComponent(id)}`,
+        { method: "PATCH", headers, body },
+    );
+    return payload.data;
+}
+
+export async function updateReportStatus(
+    id: string,
+    status: ReportStatus,
+    reason?: string,
+): Promise<ManagedReport> {
+    const payload = await request<{ data: ManagedReport }>(
+        `/reports/${encodeURIComponent(id)}/status`,
+        {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+                status === "RETRACTED" ? { status, reason } : { status },
+            ),
+        },
+    );
     return payload.data;
 }
 

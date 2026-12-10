@@ -25,6 +25,14 @@ enum ContactMethod {
     @@map("contact_method")
 }
 
+enum ReportStatus {
+    ACTIVE
+    COMPLETED
+    RETRACTED
+
+    @@map("report_status")
+}
+
 model Category {
     id        String   @id @default(uuid()) @db.Uuid
     slug      String   @unique @db.VarChar(50)
@@ -53,6 +61,8 @@ model Report {
     latitude       Float?      @db.DoublePrecision
     longitude      Float?      @db.DoublePrecision
     reportType     ReportType  @map("report_type")
+    status         ReportStatus @default(ACTIVE)
+    retractionReason String?    @map("retraction_reason") @db.VarChar(500)
     itemName       String      @map("item_name") @db.VarChar(100)
     categoryId     String      @map("category_id") @db.Uuid
     categoryOther  String?     @map("category_other") @db.VarChar(100)

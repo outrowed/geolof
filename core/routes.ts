@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Router } from "express";
 import type { ZodType } from "zod";
 import { type AuthOptions, createAuth } from "./auth.js";
+import type { UploadedImage } from "./cloudinary.js";
 import { getPhotoUploader } from "./cloudinary.js";
 import {
     imageUploadFailed,
@@ -16,8 +17,11 @@ import {
     findCategoryById,
     findLocationById,
     findLocations,
+    findOwnedReport,
     findReportById,
     findReportPage,
+    updateOwnedReport,
+    updateOwnedReportStatus,
 } from "./reports-repository.js";
 import type { FieldIssue } from "./types.js";
 import { photoError, uploadPhoto } from "./uploads.js";
@@ -25,6 +29,8 @@ import {
     createReportSchema,
     listReportsQuerySchema,
     reportIdSchema,
+    updateReportSchema,
+    updateReportStatusSchema,
 } from "./validation.js";
 
 const publicRoutes = Router();
@@ -149,7 +155,193 @@ export function createApiRouter(options: AuthOptions) {
             auth.requireOrigin,
             uploadPhoto.single("photo"),
             publishReport,
+        )
+        .get("/reports/:id/manage", auth.requireAccount, manageReport)
+        .patch(
+            "/reports/:id",
+            auth.requireAccount,
+            auth.requireOrigin,
+            uploadPhoto.single("photo"),
+            editReport,
+        )
+        .patch(
+            "/reports/:id/status",
+            auth.requireAccount,
+            auth.requireOrigin,
+            changeReportStatus,
         );
+}
+
+function manageReport(
+    request: Request,
+    response: Response<unknown, { ownerId: string }>,
+) {
+    response.set("Cache-Control", "private, no-store");
+    const params = parseOrRespond(reportIdSchema, request.params, response);
+    if (!params) return;
+    findOwnedReport(params.id, response.locals.ownerId)
+        .then((report) =>
+            report
+                ? response.status(200).json({ data: report })
+                : response
+                      .status(404)
+                      .json(
+                          notFound(
+                              "REPORT_NOT_FOUND",
+                              "The requested report does not exist.",
+                          ),
+                      ),
+        )
+        .catch((error: unknown) => {
+            console.error("Failed to load managed report", error);
+            response.status(500).json(internalError());
+        });
+}
+
+function editReport(
+    request: Request,
+    response: Response<unknown, { ownerId: string }>,
+) {
+    response.set("Cache-Control", "private, no-store");
+    const params = parseOrRespond(reportIdSchema, request.params, response);
+    if (!params) return;
+    const body = parseOrRespond(
+        updateReportSchema,
+        readReportBody(request),
+        response,
+    );
+    if (!body) return;
+    Promise.all([
+        findCategoryById(body.categoryId),
+        body.locationId
+            ? findLocationById(body.locationId)
+            : Promise.resolve(null),
+    ])
+        .then(async ([category, location]) => {
+            const owned = await findOwnedReport(
+                params.id,
+                response.locals.ownerId,
+            );
+            if (!owned) {
+                response
+                    .status(404)
+                    .json(
+                        notFound(
+                            "REPORT_NOT_FOUND",
+                            "The requested report does not exist.",
+                        ),
+                    );
+                return null;
+            }
+            const photoIssue = photoError(request.file);
+            if (photoIssue) {
+                response.status(photoIssue.status).json(photoIssue.body);
+                return null;
+            }
+            if (!category || (body.locationId && !location)) {
+                response
+                    .status(404)
+                    .json(
+                        notFound(
+                            category
+                                ? "LOCATION_NOT_FOUND"
+                                : "CATEGORY_NOT_FOUND",
+                            "The selected reference does not exist.",
+                        ),
+                    );
+                return null;
+            }
+            const issues: FieldIssue[] = [];
+            if (category.slug === "other" && !body.categoryOther)
+                issues.push({
+                    field: "categoryOther",
+                    message:
+                        "Must be provided when the selected category is other.",
+                });
+            if (category.slug !== "other" && body.categoryOther)
+                issues.push({
+                    field: "categoryOther",
+                    message:
+                        "Must be null unless the selected category is other.",
+                });
+            if (location?.slug === "other" && !body.locationDetail)
+                issues.push({
+                    field: "locationDetail",
+                    message:
+                        "Must be provided when the selected location is other.",
+                });
+            if (issues.length) {
+                response.status(400).json(validationError(issues));
+                return null;
+            }
+            let image: UploadedImage | undefined;
+            if (request.file) {
+                try {
+                    image = await getPhotoUploader().upload(
+                        request.file.buffer,
+                    );
+                } catch (error: unknown) {
+                    console.error("Failed to upload report photo", error);
+                    response.status(502).json(imageUploadFailed());
+                    return null;
+                }
+            }
+            return updateOwnedReport(
+                params.id,
+                response.locals.ownerId,
+                body,
+                image,
+            );
+        })
+        .then((report) => {
+            if (report) response.status(200).json({ data: report });
+            else if (!response.headersSent)
+                response
+                    .status(404)
+                    .json(
+                        notFound(
+                            "REPORT_NOT_FOUND",
+                            "The requested report does not exist.",
+                        ),
+                    );
+        })
+        .catch((error: unknown) => {
+            console.error("Failed to update report", error);
+            if (!response.headersSent)
+                response.status(500).json(internalError());
+        });
+}
+
+function changeReportStatus(
+    request: Request,
+    response: Response<unknown, { ownerId: string }>,
+) {
+    response.set("Cache-Control", "private, no-store");
+    const params = parseOrRespond(reportIdSchema, request.params, response);
+    if (!params) return;
+    const body = parseOrRespond(
+        updateReportStatusSchema,
+        request.body,
+        response,
+    );
+    if (!body) return;
+    updateOwnedReportStatus(params.id, response.locals.ownerId, body)
+        .then((report) =>
+            report
+                ? response.status(200).json({ data: report })
+                : response
+                      .status(404)
+                      .json(
+                          notFound(
+                              "REPORT_NOT_FOUND",
+                              "The requested report does not exist.",
+                          ),
+                      ),
+        )
+        .catch((error: unknown) => {
+            console.error("Failed to update report status", error);
+            response.status(500).json(internalError());
+        });
 }
 
 function publishReport(

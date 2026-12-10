@@ -16,7 +16,9 @@ import {
     ApiError,
     createReport,
     fetchCategories,
+    fetchManagedReport,
     ssoLoginHref,
+    updateReport,
 } from "../lib/api";
 import { inCampusView } from "../lib/campus-places";
 import { toE164 } from "../lib/contact";
@@ -52,7 +54,8 @@ const emptyForm: ReportFormValues = {
 export function ReportFormPage() {
     const { state, reload } = useAccount();
     const [params] = useSearchParams();
-    if (state.status === "ready" && state.account) return <ReportForm />;
+    if (state.status === "ready" && state.account)
+        return <ReportForm key={params.toString()} />;
 
     return (
         <Container narrow>
@@ -104,6 +107,7 @@ function ReportForm() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const presetType = searchParams.get("type");
+    const editId = searchParams.get("edit");
     const presetPoint = pointFromSearch(searchParams);
 
     const [form, setForm] = useState<ReportFormValues>({
@@ -125,6 +129,10 @@ function ReportForm() {
     const [coordinateIssue, setCoordinateIssue] = useState("");
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [categories, setCategories] = useState<CategoryView[]>([]);
+    const [existingImage, setExistingImage] = useState<string | null>(null);
+    const [editLoad, setEditLoad] = useState<"loading" | "ready" | "error">(
+        editId ? "loading" : "ready",
+    );
     const formRef = useRef<HTMLFormElement>(null);
 
     /* Object URLs stay alive until revoked, so the preview gets one that lives
@@ -173,8 +181,10 @@ function ReportForm() {
     }
 
     useEffect(() => {
-        document.title = "Buat laporan · Geolof";
-    }, []);
+        document.title = editId
+            ? "Edit laporan · Geolof"
+            : "Buat laporan · Geolof";
+    }, [editId]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -191,6 +201,49 @@ function ReportForm() {
 
         return () => controller.abort();
     }, []);
+
+    useEffect(() => {
+        if (!editId || categories.length === 0) return;
+        const controller = new AbortController();
+        setEditLoad("loading");
+        fetchManagedReport(editId, controller.signal)
+            .then((report) => {
+                if (controller.signal.aborted) return;
+                setForm({
+                    type: report.reportType,
+                    title: report.itemName,
+                    categorySlug: report.category.slug,
+                    categoryOther: report.categoryOther ?? "",
+                    locationArea: report.locationArea,
+                    room: report.locationDetail ?? "",
+                    date: report.occurredAt
+                        ? report.occurredAt.slice(0, 10)
+                        : "",
+                    description: report.description,
+                    contactMethod: report.publicContact?.method ?? "WHATSAPP",
+                    contactValue: report.publicContact?.value ?? "",
+                });
+                setLatitude(
+                    report.latitude === null ? "" : String(report.latitude),
+                );
+                setLongitude(
+                    report.longitude === null ? "" : String(report.longitude),
+                );
+                setExistingImage(report.imageUrl);
+                setEditLoad("ready");
+            })
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted) {
+                    setServerError(
+                        error instanceof ApiError
+                            ? error.message
+                            : "Gagal memuat laporan untuk diedit.",
+                    );
+                    setEditLoad("error");
+                }
+            });
+        return () => controller.abort();
+    }, [editId, categories]);
 
     // Custom category names apply only to the "other" row.
     const selectedCategory = useMemo(
@@ -242,6 +295,7 @@ function ReportForm() {
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (submitting || editLoad !== "ready") return;
         setServerError("");
 
         const nextErrors = validateReportForm(form);
@@ -280,32 +334,32 @@ function ReportForm() {
         setSubmitting(true);
 
         try {
-            const created = await createReport(
-                {
-                    reportType: form.type,
-                    itemName: form.title.trim(),
-                    categoryId: selectedCategory.id,
-                    categoryOther: isOtherCategory
-                        ? form.categoryOther.trim()
-                        : null,
-                    description: form.description.trim(),
-                    locationArea: form.locationArea.trim(),
-                    locationDetail: form.room.trim() || null,
-                    latitude: coordinatePoint?.latitude ?? null,
-                    longitude: coordinatePoint?.longitude ?? null,
-                    occurredAt: form.date
-                        ? new Date(form.date).toISOString()
-                        : null,
-                    contact: {
-                        method: form.contactMethod,
-                        value:
-                            form.contactMethod === "EMAIL"
-                                ? form.contactValue.trim()
-                                : toE164(form.contactValue),
-                    },
+            const input = {
+                reportType: form.type,
+                itemName: form.title.trim(),
+                categoryId: selectedCategory.id,
+                categoryOther: isOtherCategory
+                    ? form.categoryOther.trim()
+                    : null,
+                description: form.description.trim(),
+                locationArea: form.locationArea.trim(),
+                locationDetail: form.room.trim() || null,
+                latitude: coordinatePoint?.latitude ?? null,
+                longitude: coordinatePoint?.longitude ?? null,
+                occurredAt: form.date
+                    ? new Date(form.date).toISOString()
+                    : null,
+                contact: {
+                    method: form.contactMethod,
+                    value:
+                        form.contactMethod === "EMAIL"
+                            ? form.contactValue.trim()
+                            : toE164(form.contactValue),
                 },
-                photo,
-            );
+            };
+            const created = editId
+                ? await updateReport(editId, input, photo)
+                : await createReport(input, photo);
 
             navigate(`/report/${encodeURIComponent(created.id)}`);
         } catch (error: unknown) {
@@ -331,7 +385,9 @@ function ReportForm() {
             </Link>
 
             <div className={`${surface.surface} ${styles.card}`}>
-                <h1 className={styles.title}>Buat laporan</h1>
+                <h1 className={styles.title}>
+                    {editId ? "Edit laporan" : "Buat laporan"}
+                </h1>
                 <p className={styles.muted}>
                     Laporan bersifat publik. Hanya metode kontak yang kamu pilih
                     di bawah yang akan ditampilkan kepada pengunjung.
@@ -630,6 +686,17 @@ function ReportForm() {
                                     </Button>
                                 </div>
                             </div>
+                        ) : existingImage ? (
+                            <div className={styles.photoPreview}>
+                                <img
+                                    src={existingImage}
+                                    alt="Foto laporan saat ini"
+                                />
+                                <p>
+                                    Foto ini dipertahankan jika tidak memilih
+                                    yang baru.
+                                </p>
+                            </div>
                         ) : null}
                     </div>
 
@@ -699,9 +766,13 @@ function ReportForm() {
                         <Button
                             type="submit"
                             variant="red"
-                            disabled={submitting}
+                            disabled={submitting || editLoad !== "ready"}
                         >
-                            {submitting ? "Mengirim…" : "Kirim laporan"}
+                            {submitting
+                                ? "Menyimpan…"
+                                : editId
+                                  ? "Simpan perubahan"
+                                  : "Kirim laporan"}
                         </Button>
                     </div>
                 </form>

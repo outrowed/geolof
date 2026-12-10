@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     createReportSchema,
     listReportsQuerySchema,
+    updateReportStatusSchema,
 } from "../../core/validation";
 
 const validBody = {
@@ -113,5 +114,36 @@ describe("listReportsQuerySchema", () => {
         expect(listReportsQuerySchema.safeParse({ limit: "51" }).success).toBe(
             false,
         );
+    });
+
+    it("defaults the public status to active and allows completion", () => {
+        expect(listReportsQuerySchema.parse({}).status).toBeUndefined();
+        expect(
+            listReportsQuerySchema.parse({ status: "COMPLETED" }).status,
+        ).toBe("COMPLETED");
+        expect(
+            listReportsQuerySchema.safeParse({ status: "RETRACTED" }).success,
+        ).toBe(false);
+    });
+
+    it("requires a meaningful reason only for retraction", () => {
+        expect(
+            updateReportStatusSchema.safeParse({ status: "COMPLETED" }).success,
+        ).toBe(true);
+        expect(
+            updateReportStatusSchema.safeParse({ status: "RETRACTED" }).success,
+        ).toBe(false);
+        expect(
+            updateReportStatusSchema.safeParse({
+                status: "RETRACTED",
+                reason: "ok",
+            }).success,
+        ).toBe(false);
+        expect(
+            updateReportStatusSchema.safeParse({
+                status: "RETRACTED",
+                reason: "Already found it",
+            }).success,
+        ).toBe(true);
     });
 });

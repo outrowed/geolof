@@ -31,6 +31,7 @@ export interface PublicContact {
 export interface ReportSummaryView {
     id: string;
     reportType: Report["reportType"];
+    status: "ACTIVE" | "COMPLETED";
     itemName: string;
     category: CategoryView;
     location: LocationView | null;
@@ -47,6 +48,11 @@ export interface ReportDetailView extends ReportSummaryView {
     description: string;
     occurredAt: string | null;
     publicContact: PublicContact | null;
+}
+
+export interface ManagedReportView extends Omit<ReportDetailView, "status"> {
+    status: Report["status"];
+    retractionReason: string | null;
 }
 
 export interface PaginationView {

@@ -75,6 +75,7 @@ describe("ReportListPage", () => {
             }),
         ).toBeTruthy();
         expect(screen.queryByLabelText("Jenis laporan")).toBeNull();
+        expect(screen.getByLabelText("Status")).toBeTruthy();
         const navbar = within(
             screen.getByRole("navigation", { name: "Navigasi utama" }),
         );

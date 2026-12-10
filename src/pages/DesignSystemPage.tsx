@@ -33,6 +33,7 @@ const colors = [
 const sample: ReportSummary = {
     id: "contoh",
     reportType: "LOST",
+    status: "ACTIVE",
     itemName: "Dompet hitam",
     category: { id: "lainnya", slug: "lainnya", name: "Lainnya" },
     location: {

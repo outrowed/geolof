@@ -5,8 +5,13 @@ import { Button } from "../components/Button";
 import { Container } from "../components/Container";
 import layout from "../components/Layout.module.css";
 import surface from "../components/Surface.module.css";
-import type { ReportDetail } from "../lib/api";
-import { ApiError, fetchReport } from "../lib/api";
+import type { ManagedReport, ReportDetail } from "../lib/api";
+import {
+    ApiError,
+    fetchManagedReport,
+    fetchReport,
+    updateReportStatus,
+} from "../lib/api";
 import { contactHref } from "../lib/contact";
 import { formatDate, formatTimestamp } from "../lib/dates";
 import { contactOf, reportTypeLabel } from "../lib/options";
@@ -14,7 +19,16 @@ import styles from "./ReportDetailPage.module.css";
 
 export function ReportDetailPage() {
     const { id } = useParams<{ id: string }>();
-    const [report, setReport] = useState<ReportDetail | null>(null);
+    return <ReportDetailView key={id} id={id} />;
+}
+
+function ReportDetailView({ id }: { id: string | undefined }) {
+    const [report, setReport] = useState<ReportDetail | ManagedReport | null>(
+        null,
+    );
+    const [managed, setManaged] = useState<ManagedReport | null>(null);
+    const [reason, setReason] = useState("");
+    const [savingStatus, setSavingStatus] = useState(false);
     const [status, setStatus] = useState<"loading" | "ready" | "error">(
         "loading",
     );
@@ -34,20 +48,36 @@ export function ReportDetailPage() {
 
         fetchReport(id, controller.signal)
             .then((result) => {
+                if (controller.signal.aborted) return;
                 setReport(result);
                 setStatus("ready");
+                void fetchManagedReport(id, controller.signal)
+                    .then((owned) => {
+                        if (!controller.signal.aborted) setManaged(owned);
+                    })
+                    .catch(() => {});
             })
             .catch((error: unknown) => {
-                if (controller.signal.aborted) {
+                if (controller.signal.aborted) return;
+                if (error instanceof ApiError && error.status === 404) {
+                    void fetchManagedReport(id, controller.signal)
+                        .then((owned) => {
+                            if (controller.signal.aborted) return;
+                            setManaged(owned);
+                            setReport(owned);
+                            setStatus("ready");
+                        })
+                        .catch(() => {
+                            if (controller.signal.aborted) return;
+                            setStatus("error");
+                            setMessage(
+                                "Laporan ini tidak ditemukan atau sudah dihapus.",
+                            );
+                        });
                     return;
                 }
-
                 setStatus("error");
-                setMessage(
-                    error instanceof ApiError && error.status === 404
-                        ? "Laporan ini tidak ditemukan atau sudah dihapus."
-                        : "Gagal memuat laporan. Coba lagi nanti.",
-                );
+                setMessage("Gagal memuat laporan. Coba lagi nanti.");
             });
 
         return () => controller.abort();
@@ -93,6 +123,29 @@ export function ReportDetailPage() {
         ? contactHref(report.publicContact.method, report.publicContact.value)
         : "";
 
+    async function setLifecycle(next: "ACTIVE" | "COMPLETED" | "RETRACTED") {
+        if (!id) return;
+        setSavingStatus(true);
+        try {
+            const updated = await updateReportStatus(
+                id,
+                next,
+                next === "RETRACTED" ? reason : undefined,
+            );
+            setManaged(updated);
+            setReport(updated);
+            setReason("");
+        } catch (error: unknown) {
+            setMessage(
+                error instanceof ApiError
+                    ? error.message
+                    : "Gagal mengubah status laporan.",
+            );
+        } finally {
+            setSavingStatus(false);
+        }
+    }
+
     const info: Array<{ label: string; value: string }> = [
         { label: "Kategori", value: report.category.name },
         { label: "Area", value: report.locationArea },
@@ -137,6 +190,90 @@ export function ReportDetailPage() {
                 ) : null}
 
                 <div className={styles.body}>
+                    {report.status === "COMPLETED" ? (
+                        <p role="status">Laporan ini telah ditandai selesai.</p>
+                    ) : null}
+                    {managed?.status === "RETRACTED" ? (
+                        <p role="status">
+                            Laporan ini ditarik. Alasan (hanya terlihat oleh
+                            pemilik): {managed.retractionReason}
+                        </p>
+                    ) : null}
+                    {managed ? (
+                        <section aria-label="Kelola laporan">
+                            <h2>Kelola laporan ini</h2>
+                            <div>
+                                <Button
+                                    as={Link}
+                                    to={`/new?edit=${encodeURIComponent(managed.id)}`}
+                                    variant="blue"
+                                >
+                                    Edit laporan
+                                </Button>
+                                {managed.status !== "COMPLETED" ? (
+                                    <Button
+                                        onClick={() =>
+                                            void setLifecycle("COMPLETED")
+                                        }
+                                        disabled={savingStatus}
+                                    >
+                                        Tandai selesai
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        onClick={() =>
+                                            void setLifecycle("ACTIVE")
+                                        }
+                                        disabled={savingStatus}
+                                    >
+                                        Aktifkan kembali
+                                    </Button>
+                                )}
+                                {managed.status !== "RETRACTED" ? (
+                                    <form
+                                        onSubmit={(event) => {
+                                            event.preventDefault();
+                                            void setLifecycle("RETRACTED");
+                                        }}
+                                    >
+                                        <label htmlFor="retraction-reason">
+                                            Alasan penarikan
+                                        </label>
+                                        <textarea
+                                            id="retraction-reason"
+                                            value={reason}
+                                            maxLength={500}
+                                            required
+                                            minLength={3}
+                                            onChange={(event) =>
+                                                setReason(event.target.value)
+                                            }
+                                        />
+                                        <Button
+                                            type="submit"
+                                            disabled={
+                                                savingStatus ||
+                                                reason.trim().length < 3
+                                            }
+                                            variant="ghost"
+                                        >
+                                            Tarik laporan
+                                        </Button>
+                                    </form>
+                                ) : (
+                                    <Button
+                                        onClick={() =>
+                                            void setLifecycle("ACTIVE")
+                                        }
+                                        disabled={savingStatus}
+                                        variant="ghost"
+                                    >
+                                        Pulihkan laporan
+                                    </Button>
+                                )}
+                            </div>
+                        </section>
+                    ) : null}
                     <div className={styles.head}>
                         <Badge type={report.reportType} />
                         <h1>{report.itemName}</h1>

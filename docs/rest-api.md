@@ -9,7 +9,7 @@ Dokumen ini menetapkan kontrak publik antara frontend React dan backend Express 
 - Semua waktu memakai ISO 8601 UTC, misalnya `2026-11-16T08:30:00.000Z`.
 - ID memakai UUID. Nilai enum selalu huruf besar.
 - Rute di bawah ditulis relatif terhadap `/api/v1`; misalnya `GET /reports` berarti `GET /api/v1/reports`.
-- Laporan dapat dibaca publik tanpa autentikasi. `POST /reports` memerlukan sesi SSO UI; owner diambil dari sesi, bukan dari body. API publik ini sengaja tidak menyediakan endpoint edit atau hapus.
+- Laporan dapat dibaca publik tanpa autentikasi. Pembuatan, pengeditan, dan perubahan status memerlukan sesi SSO UI; owner diambil dari sesi, bukan dari body. Penghapusan tidak tersedia.
 
 Respons berhasil menggunakan properti `data`.
 
@@ -117,6 +117,7 @@ Mengambil daftar laporan publik dengan pencarian, filter, dan pagination. Lapora
 | `area` | string | Tidak | Pencarian case-insensitive pada deskripsi area laporan. |
 | `location` | string | Tidak | Slug lokasi legacy; dipertahankan untuk laporan lama. |
 | `hasCoordinates` | `true` atau `false` | Tidak | Jika `true`, hanya laporan yang memiliki pasangan latitude/longitude. Dipakai peta. |
+| `status` | `ACTIVE` atau `COMPLETED` | Tidak | Default hanya `ACTIVE`; gunakan `COMPLETED` untuk menemukan laporan selesai. Laporan `RETRACTED` tidak pernah tersedia di endpoint publik. |
 | `page` | integer | Tidak | Nomor halaman, minimum `1`, default `1`. |
 | `limit` | integer | Tidak | Jumlah item per halaman, minimum `1`, maksimum `50`, default `12`. |
 
@@ -322,6 +323,26 @@ Status yang mungkin:
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | Foto bukan JPEG, PNG, atau WebP. |
 | `502` | `IMAGE_UPLOAD_FAILED` | Cloudinary gagal menerima foto; laporan tidak boleh dibuat sebagian. |
 | `500` | `INTERNAL_ERROR` | Kesalahan server yang tidak diperkirakan. |
+
+### Manajemen laporan pemilik
+
+`GET /reports/:id/manage` memerlukan sesi SSO UI dan hanya mengembalikan laporan milik akun tersebut. Jika bukan miliknya (atau tidak ada), respons `404 REPORT_NOT_FOUND`. Data `data` memakai detail publik beserta `status` (`ACTIVE`, `COMPLETED`, atau `RETRACTED`) dan `retractionReason`; alasan penarikan hanya pernah dikirim pada rute authenticated ini.
+
+`PATCH /reports/:id` mengedit seluruh field laporan dalam satu JSON document dengan bentuk dan validasi yang sama seperti `POST /reports`, menggunakan same-origin `Origin` check dan sesi. Foto bersifat opsional multipart: `data` JSON plus `photo`. Jika foto tidak dilampirkan, gambar tersimpan tetap utuh. Body menyertakan pasangan koordinat atau keduanya `null`; form edit harus memuat field yang ada sebelum simpan agar pin opsional tidak terhapus tanpa sengaja. Respons sukses `200` berupa detail managed.
+
+`PATCH /reports/:id/status` menerima JSON dan juga memerlukan sesi serta same-origin `Origin`:
+
+```json
+{ "status": "COMPLETED" }
+```
+
+Status valid `ACTIVE`, `COMPLETED`, dan `RETRACTED`. Penarikan wajib menyertakan alasan 3-500 karakter:
+
+```json
+{ "status": "RETRACTED", "reason": "Barang sudah ditemukan sendiri." }
+```
+
+Laporan selesai tersembunyi dari daftar/peta default dan detail publik tetap tersedia. Laporan yang ditarik tersembunyi dari daftar, peta, dan detail publik; pemilik tetap dapat mengaksesnya lewat `/manage`. Alasan tidak pernah dikirim di daftar atau rute detail publik. Kegagalan ownership berjawab `404`, sesi hilang `401`, origin tidak cocok `403`, body tidak valid `400`.
 
 ### `GET /categories`
 

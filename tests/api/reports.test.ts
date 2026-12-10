@@ -37,6 +37,7 @@ interface TestCategory {
 interface TestReport {
     id: string;
     reportType: "LOST" | "FOUND";
+    status?: "ACTIVE" | "COMPLETED" | "RETRACTED";
     itemName: string;
     category: TestCategory;
     location: TestCategory;
@@ -49,6 +50,7 @@ interface TestReport {
     description?: string;
     publicContact?: { method: string; value: string };
     categoryOther?: string | null;
+    retractionReason?: string | null;
 }
 
 interface TestPagination {
@@ -211,6 +213,13 @@ describe("GET /reports", () => {
 
         expect(status).toBe(400);
     });
+
+    it("rejects retracted status as a public filter", async () => {
+        const { status } = await request<TestErrorBody>(
+            "/reports?status=RETRACTED",
+        );
+        expect(status).toBe(400);
+    });
 });
 
 describe("GET /reports/:id", () => {
@@ -248,6 +257,133 @@ describe("GET /reports/:id", () => {
         const { status } = await request<TestErrorBody>("/reports/not-a-uuid");
 
         expect(status).toBe(400);
+    });
+});
+
+describe("report lifecycle", () => {
+    it("lets the owner manage, complete, and retract without public reason leakage", async () => {
+        const { body: categories } =
+            await request<TestReferenceBody>("/categories");
+        const category = categories.data.find((item) => item.slug === "bottle");
+        if (!category) throw new Error("Missing test fixtures.");
+        const created = await request<TestDetailBody>("/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "LOST",
+                itemName: "Lifecycle item",
+                categoryId: category.id,
+                description: "A lifecycle test report for an item.",
+                locationArea: "Test campus area",
+                latitude: -6.36,
+                longitude: 106.82,
+                contact: { method: "EMAIL", value: "owner@example.com" },
+            }),
+        });
+        expect(created.status).toBe(201);
+        const id = created.body.data.id;
+        createdReportIds.push(id);
+        const manage = await request<TestDetailBody>(`/reports/${id}/manage`);
+        expect(manage.status).toBe(200);
+        expect(manage.body.data.status).toBe("ACTIVE");
+
+        const edited = await request<TestDetailBody>(`/reports/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "LOST",
+                itemName: "Edited lifecycle item",
+                categoryId: category.id,
+                categoryOther: null,
+                description: "An edited lifecycle test report for an item.",
+                locationArea: "Edited campus area",
+                contact: { method: "EMAIL", value: "edited@example.com" },
+            }),
+        });
+        expect(edited.status).toBe(200);
+        expect(edited.body.data.itemName).toBe("Edited lifecycle item");
+        expect(edited.body.data.latitude).toBe(-6.36);
+        expect(edited.body.data.longitude).toBe(106.82);
+        expect(edited.body.data.publicContact?.value).toBe(
+            "edited@example.com",
+        );
+
+        const completed = await request<TestDetailBody>(
+            `/reports/${id}/status`,
+            {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: "COMPLETED" }),
+            },
+        );
+        expect(completed.status).toBe(200);
+        expect(completed.body.data.status).toBe("COMPLETED");
+        expect(
+            (await request<TestListBody>("/reports?limit=50")).body.data.some(
+                (r) => r.id === id,
+            ),
+        ).toBe(false);
+        expect(
+            (
+                await request<TestListBody>(
+                    "/reports?status=COMPLETED&limit=50",
+                )
+            ).body.data.some((r) => r.id === id),
+        ).toBe(true);
+        expect((await request<TestDetailBody>(`/reports/${id}`)).status).toBe(
+            200,
+        );
+
+        const reason = "Barang sudah ditemukan sendiri.";
+        const retracted = await request<TestDetailBody>(
+            `/reports/${id}/status`,
+            {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: "RETRACTED", reason }),
+            },
+        );
+        expect(retracted.status).toBe(200);
+        expect(retracted.body.data.retractionReason).toBe(reason);
+        expect((await request<TestDetailBody>(`/reports/${id}`)).status).toBe(
+            404,
+        );
+        const publicList = await request<TestListBody>("/reports?limit=50");
+        expect(JSON.stringify(publicList.body)).not.toContain(reason);
+    });
+
+    it("denies another owner and requires a reason to retract", async () => {
+        const { body: categories } =
+            await request<TestReferenceBody>("/categories");
+        const category = categories.data.find((item) => item.slug === "bottle");
+        if (!category) throw new Error("Missing test category.");
+        const created = await request<TestDetailBody>("/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                reportType: "FOUND",
+                itemName: "Private owner test",
+                categoryId: category.id,
+                description: "An ownership test report with enough detail.",
+                locationArea: "Test area",
+                contact: { method: "EMAIL", value: "owner@example.com" },
+            }),
+        });
+        const id = created.body.data.id;
+        createdReportIds.push(id);
+        const other = await createTestSession();
+        const foreign = await fetch(`${baseUrl}/reports/${id}/manage`, {
+            headers: { Cookie: other.cookie },
+        });
+        expect(foreign.status).toBe(404);
+        await other.cleanup();
+        const invalid = await request<TestErrorBody>(`/reports/${id}/status`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "RETRACTED" }),
+        });
+        expect(invalid.status).toBe(400);
+        expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
     });
 });
 

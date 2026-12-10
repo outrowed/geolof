@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CreateReportInput } from "../../src/lib/api";
-import { createReport } from "../../src/lib/api";
+import {
+    createReport,
+    updateReport,
+    updateReportStatus,
+} from "../../src/lib/api";
 
 /* The server side of multipart is covered end-to-end in
  * `tests/api/photo-upload.test.ts`. This suite pins what the *client* puts on
@@ -69,6 +73,31 @@ describe("createReport request shape", () => {
         expect(typeof init?.body).toBe("string");
         expect(JSON.parse(String(init?.body))).toMatchObject({
             itemName: "Ransel hitam",
+        });
+    });
+
+    it("sends complete edit JSON by PATCH and keeps pin values in the payload", async () => {
+        const captured = stubFetch({ data: { id: "report-1" } });
+        await updateReport("report-1", {
+            ...input,
+            latitude: -6.36,
+            longitude: 106.82,
+        });
+        const [first] = captured;
+        expect(first?.url).toContain("/reports/report-1");
+        expect(first?.init?.method).toBe("PATCH");
+        expect(JSON.parse(String(first?.init?.body))).toMatchObject({
+            latitude: -6.36,
+            longitude: 106.82,
+        });
+    });
+
+    it("sends a reason only for retraction status", async () => {
+        const captured = stubFetch({ data: { id: "report-1" } });
+        await updateReportStatus("report-1", "RETRACTED", "Already recovered");
+        expect(JSON.parse(String(captured[0]?.init?.body))).toEqual({
+            status: "RETRACTED",
+            reason: "Already recovered",
         });
     });
 
