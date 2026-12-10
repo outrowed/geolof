@@ -169,6 +169,9 @@ it("loads API reports on the map and links a selected report to its detail", asy
     expect(pin).toBeTruthy();
     fireEvent.click(pin);
     expect(
+        screen.getByText(/10 Des 2026.*10[.:]00 WIB/).getAttribute("datetime"),
+    ).toBe(report.createdAt);
+    expect(
         await screen.findByRole("heading", { name: "Dompet ungu" }),
     ).toBeTruthy();
     expect(

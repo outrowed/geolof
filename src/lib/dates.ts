@@ -48,9 +48,18 @@ export function formatDate(value: string | null | undefined): string {
     return dateFormatter.format(new Date(year, month - 1, day));
 }
 
+const timestampFormatter = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+});
+
 export function formatTimestamp(value: number | string | Date): string {
-    return new Date(value).toLocaleString("id-ID", {
-        dateStyle: "medium",
-        timeStyle: "short",
-    });
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+        ? ""
+        : `${timestampFormatter.format(date)} WIB`;
 }

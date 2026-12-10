@@ -13,6 +13,8 @@ There is one report form at `/new`. It contains the original public report field
 - A map marker opens the same public report detail at `/report/:id`; there is no separate map-report record.
 - No report data or pins are stored in `localStorage`.
 
+Right-click or long-press the map to open its context menu and mark that point without moving the camera. With the map focused, Shift+F10 opens the menu at the center of the current view. The report action prefills the selected coordinates. Report markers use category icons (a generic icon for unknown categories). Selecting a report marker opens a popup beside it; outside interaction, Escape, or moving the map closes it. Report creation timestamps are shown in WIB.
+
 A coordinate-only share link uses `/map?lng=...&lat=...`. It shares a location, not report text. Its reference marker does not intercept clicks on report pins. OpenStreetMap can show the same point for reference. Geolof does not calculate routes.
 
 ## Universitas Indonesia, Depok

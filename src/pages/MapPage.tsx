@@ -11,7 +11,7 @@ import surface from "../components/Surface.module.css";
 import type { ReportSummary } from "../lib/api";
 import { fetchMapReports } from "../lib/api";
 import { campusName } from "../lib/campus-places";
-import { formatDate } from "../lib/dates";
+import { formatTimestamp } from "../lib/dates";
 import {
     type MapPoint,
     mapLink,
@@ -95,7 +95,9 @@ export function MapPage() {
                     </p>
                     <p>
                         {reportTypeLabel(selected.reportType)} ·{" "}
-                        {formatDate(selected.createdAt)}
+                        <time dateTime={selected.createdAt}>
+                            {formatTimestamp(selected.createdAt)}
+                        </time>
                     </p>
                 </>
             ) : null}

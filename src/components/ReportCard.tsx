@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ReportSummary } from "../lib/api";
-import { formatDate } from "../lib/dates";
+import { formatTimestamp } from "../lib/dates";
 import { Badge, MetadataBadge } from "./Badge";
 import styles from "./ReportCard.module.css";
 import surface from "./Surface.module.css";
@@ -51,7 +51,9 @@ export function ReportCard({ report }: ReportCardProps) {
                             ? ` · ${report.locationDetail}`
                             : ""}
                     </span>
-                    <span>{formatDate(report.createdAt)}</span>
+                    <time dateTime={report.createdAt}>
+                        {formatTimestamp(report.createdAt)}
+                    </time>
                 </div>
 
                 <div className={styles.category}>

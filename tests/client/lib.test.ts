@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { contactHref, isEmail, isPhone, toE164 } from "../../src/lib/contact";
-import { formatDate, todayIso, toIsoDate } from "../../src/lib/dates";
+import {
+    formatDate,
+    formatTimestamp,
+    todayIso,
+    toIsoDate,
+} from "../../src/lib/dates";
 import { contactOf, reportTypeLabel } from "../../src/lib/options";
 
 describe("contactHref", () => {
@@ -97,6 +102,12 @@ describe("dates", () => {
 
         expect(formatted).toContain("2026");
         expect(formatted).not.toContain("T");
+    });
+
+    it("renders created timestamps in WIB even across a UTC date boundary", () => {
+        expect(formatTimestamp("2026-12-09T20:15:00Z")).toMatch(
+            /10 Des 2026.*03[.:]15 WIB/,
+        );
     });
 
     it("renders today as a zero-padded ISO date", () => {
