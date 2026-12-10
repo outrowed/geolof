@@ -3,7 +3,10 @@ import { Link, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
+import { Textarea } from "../components/Control";
+import { Field } from "../components/Field";
 import layout from "../components/Layout.module.css";
+import { Notice } from "../components/Notice";
 import surface from "../components/Surface.module.css";
 import type { ManagedReport, ReportDetail } from "../lib/api";
 import {
@@ -28,6 +31,7 @@ function ReportDetailView({ id }: { id: string | undefined }) {
     );
     const [managed, setManaged] = useState<ManagedReport | null>(null);
     const [reason, setReason] = useState("");
+    const [actionError, setActionError] = useState("");
     const [savingStatus, setSavingStatus] = useState(false);
     const [status, setStatus] = useState<"loading" | "ready" | "error">(
         "loading",
@@ -124,7 +128,8 @@ function ReportDetailView({ id }: { id: string | undefined }) {
         : "";
 
     async function setLifecycle(next: "ACTIVE" | "COMPLETED" | "RETRACTED") {
-        if (!id) return;
+        if (!id || savingStatus) return;
+        setActionError("");
         setSavingStatus(true);
         try {
             const updated = await updateReportStatus(
@@ -136,7 +141,7 @@ function ReportDetailView({ id }: { id: string | undefined }) {
             setReport(updated);
             setReason("");
         } catch (error: unknown) {
-            setMessage(
+            setActionError(
                 error instanceof ApiError
                     ? error.message
                     : "Gagal mengubah status laporan.",
@@ -199,81 +204,6 @@ function ReportDetailView({ id }: { id: string | undefined }) {
                             pemilik): {managed.retractionReason}
                         </p>
                     ) : null}
-                    {managed ? (
-                        <section aria-label="Kelola laporan">
-                            <h2>Kelola laporan ini</h2>
-                            <div>
-                                <Button
-                                    as={Link}
-                                    to={`/new?edit=${encodeURIComponent(managed.id)}`}
-                                    variant="blue"
-                                >
-                                    Edit laporan
-                                </Button>
-                                {managed.status !== "COMPLETED" ? (
-                                    <Button
-                                        onClick={() =>
-                                            void setLifecycle("COMPLETED")
-                                        }
-                                        disabled={savingStatus}
-                                    >
-                                        Tandai selesai
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        onClick={() =>
-                                            void setLifecycle("ACTIVE")
-                                        }
-                                        disabled={savingStatus}
-                                    >
-                                        Aktifkan kembali
-                                    </Button>
-                                )}
-                                {managed.status !== "RETRACTED" ? (
-                                    <form
-                                        onSubmit={(event) => {
-                                            event.preventDefault();
-                                            void setLifecycle("RETRACTED");
-                                        }}
-                                    >
-                                        <label htmlFor="retraction-reason">
-                                            Alasan penarikan
-                                        </label>
-                                        <textarea
-                                            id="retraction-reason"
-                                            value={reason}
-                                            maxLength={500}
-                                            required
-                                            minLength={3}
-                                            onChange={(event) =>
-                                                setReason(event.target.value)
-                                            }
-                                        />
-                                        <Button
-                                            type="submit"
-                                            disabled={
-                                                savingStatus ||
-                                                reason.trim().length < 3
-                                            }
-                                            variant="ghost"
-                                        >
-                                            Tarik laporan
-                                        </Button>
-                                    </form>
-                                ) : (
-                                    <Button
-                                        onClick={() =>
-                                            void setLifecycle("ACTIVE")
-                                        }
-                                        disabled={savingStatus}
-                                        variant="ghost"
-                                    >
-                                        Pulihkan laporan
-                                    </Button>
-                                )}
-                            </div>
-                        </section>
-                    ) : null}
                     <div className={styles.head}>
                         <Badge type={report.reportType} />
                         <h1>{report.itemName}</h1>
@@ -282,6 +212,83 @@ function ReportDetailView({ id }: { id: string | undefined }) {
                     <p className={styles.typeNote}>
                         {reportTypeLabel(report.reportType)}
                     </p>
+
+                    {managed ? (
+                        <section
+                            className={styles.ownerPanel}
+                            aria-labelledby="owner-heading"
+                        >
+                            <h2 id="owner-heading">Kelola laporan ini</h2>
+                            <div className={styles.ownerActions}>
+                                <Button
+                                    as={Link}
+                                    to={`/new?edit=${encodeURIComponent(managed.id)}`}
+                                >
+                                    Edit laporan
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    disabled={savingStatus}
+                                    onClick={() =>
+                                        void setLifecycle(
+                                            managed.status === "ACTIVE"
+                                                ? "COMPLETED"
+                                                : "ACTIVE",
+                                        )
+                                    }
+                                >
+                                    {managed.status === "ACTIVE"
+                                        ? "Tandai selesai"
+                                        : managed.status === "COMPLETED"
+                                          ? "Aktifkan kembali"
+                                          : "Pulihkan laporan"}
+                                </Button>
+                            </div>
+                            {managed.status !== "RETRACTED" ? (
+                                <form
+                                    className={styles.retraction}
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        if (reason.trim().length >= 3)
+                                            void setLifecycle("RETRACTED");
+                                    }}
+                                >
+                                    <Field
+                                        name="retraction-reason"
+                                        label="Alasan penarikan"
+                                        required
+                                        hint="Hanya kamu yang dapat melihat alasan ini."
+                                    >
+                                        <Textarea
+                                            rows={3}
+                                            value={reason}
+                                            maxLength={500}
+                                            minLength={3}
+                                            required
+                                            onChange={(event) =>
+                                                setReason(event.target.value)
+                                            }
+                                        />
+                                    </Field>
+                                    <Button
+                                        type="submit"
+                                        variant="red"
+                                        disabled={
+                                            savingStatus ||
+                                            reason.trim().length < 3
+                                        }
+                                    >
+                                        Tarik laporan
+                                    </Button>
+                                </form>
+                            ) : null}
+                            {actionError ? (
+                                <Notice role="alert" tone="danger">
+                                    {actionError}
+                                </Notice>
+                            ) : null}
+                        </section>
+                    ) : null}
 
                     <dl className={styles.infoGrid}>
                         {info.map((item) => (

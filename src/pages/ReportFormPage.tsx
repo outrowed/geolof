@@ -1,5 +1,5 @@
 import type { ChangeEvent, FormEvent } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Marker } from "react-map-gl/maplibre";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
@@ -129,6 +129,8 @@ function ReportForm() {
     const [coordinateIssue, setCoordinateIssue] = useState("");
     const photoInputRef = useRef<HTMLInputElement>(null);
     const [categories, setCategories] = useState<CategoryView[]>([]);
+    const [categoryError, setCategoryError] = useState(false);
+    const categoryRequest = useRef<AbortController | null>(null);
     const [existingImage, setExistingImage] = useState<string | null>(null);
     const [editLoad, setEditLoad] = useState<"loading" | "ready" | "error">(
         editId ? "loading" : "ready",
@@ -186,24 +188,28 @@ function ReportForm() {
             : "Buat laporan · Geolof";
     }, [editId]);
 
-    useEffect(() => {
+    const loadCategories = useCallback(() => {
+        categoryRequest.current?.abort();
         const controller = new AbortController();
+        categoryRequest.current = controller;
+        setCategoryError(false);
 
         fetchCategories(controller.signal)
             .then((nextCategories) => {
-                setCategories(nextCategories);
+                if (!controller.signal.aborted) setCategories(nextCategories);
             })
             .catch(() => {
-                setServerError(
-                    "Gagal memuat pilihan kategori. Muat ulang halaman.",
-                );
+                if (!controller.signal.aborted) setCategoryError(true);
             });
-
-        return () => controller.abort();
     }, []);
 
     useEffect(() => {
-        if (!editId || categories.length === 0) return;
+        loadCategories();
+        return () => categoryRequest.current?.abort();
+    }, [loadCategories]);
+
+    useEffect(() => {
+        if (!editId) return;
         const controller = new AbortController();
         setEditLoad("loading");
         fetchManagedReport(editId, controller.signal)
@@ -243,7 +249,7 @@ function ReportForm() {
                 }
             });
         return () => controller.abort();
-    }, [editId, categories]);
+    }, [editId]);
 
     // Custom category names apply only to the "other" row.
     const selectedCategory = useMemo(
@@ -392,6 +398,23 @@ function ReportForm() {
                     Laporan bersifat publik. Hanya metode kontak yang kamu pilih
                     di bawah yang akan ditampilkan kepada pengunjung.
                 </p>
+
+                {categoryError ? (
+                    <Notice
+                        tone="danger"
+                        role="alert"
+                        className={styles.feedback}
+                    >
+                        Gagal memuat pilihan kategori.{" "}
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={loadCategories}
+                        >
+                            Coba lagi
+                        </Button>
+                    </Notice>
+                ) : null}
 
                 {serverError ? (
                     <Notice
@@ -766,7 +789,11 @@ function ReportForm() {
                         <Button
                             type="submit"
                             variant="red"
-                            disabled={submitting || editLoad !== "ready"}
+                            disabled={
+                                submitting ||
+                                editLoad !== "ready" ||
+                                categories.length === 0
+                            }
                         >
                             {submitting
                                 ? "Menyimpan…"
