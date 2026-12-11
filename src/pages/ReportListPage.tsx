@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { Container } from "../components/Container";
 import { Input, Select } from "../components/Control";
@@ -43,13 +43,39 @@ const initialFilters: Filters = {
 
 const PAGE_SIZE = 12;
 
-export function ReportListPage({
-    lostOnly = false,
-    ownerOnly = false,
-}: {
-    lostOnly?: boolean;
-    ownerOnly?: boolean;
-}) {
+/* Filters live in the URL so a filtered directory can be linked and survives a
+ * reload. The owner view keeps its state local because its route is private. */
+function filtersFromParams(params: URLSearchParams): Filters {
+    const type = params.get("type");
+    const status = params.get("status");
+
+    return {
+        q: params.get("q") ?? "",
+        type: type === "LOST" || type === "FOUND" ? type : "",
+        category: params.get("category") ?? "",
+        area: params.get("area") ?? "",
+        status:
+            status === "ACTIVE" ||
+            status === "COMPLETED" ||
+            status === "RETRACTED"
+                ? status
+                : "",
+    };
+}
+
+function paramsFromFilters(filters: Filters): URLSearchParams {
+    const params = new URLSearchParams();
+
+    if (filters.q) params.set("q", filters.q);
+    if (filters.type) params.set("type", filters.type);
+    if (filters.category) params.set("category", filters.category);
+    if (filters.area) params.set("area", filters.area);
+    if (filters.status) params.set("status", filters.status);
+
+    return params;
+}
+
+export function ReportListPage({ ownerOnly = false }: { ownerOnly?: boolean }) {
     const [reports, setReports] = useState<OwnedReportSummary[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [page, setPage] = useState(1);
@@ -58,7 +84,10 @@ export function ReportListPage({
     );
     const [errorMessage, setErrorMessage] = useState("");
     const [sessionExpired, setSessionExpired] = useState(false);
-    const [filters, setFilters] = useState<Filters>(initialFilters);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [filters, setFilters] = useState<Filters>(() =>
+        ownerOnly ? initialFilters : filtersFromParams(searchParams),
+    );
     const [categories, setCategories] = useState<CategoryView[]>([]);
 
     useEffect(() => {
@@ -83,7 +112,13 @@ export function ReportListPage({
     }, []);
 
     // Debounce typing so each keystroke does not hit the API.
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(() => filtersFromParams(searchParams).q);
+
+    // Mirror the public filters into the URL so links and reloads keep them.
+    useEffect(() => {
+        if (ownerOnly) return;
+        setSearchParams(paramsFromFilters(filters), { replace: true });
+    }, [filters, ownerOnly, setSearchParams]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -104,7 +139,7 @@ export function ReportListPage({
             try {
                 const requestFilters = {
                     q: filters.q,
-                    type: lostOnly ? "LOST" : filters.type,
+                    type: filters.type,
                     category: filters.category,
                     area: filters.area,
                     page,
@@ -156,7 +191,7 @@ export function ReportListPage({
                 setStatus("error");
             }
         },
-        [filters, page, lostOnly, ownerOnly],
+        [filters, page, ownerOnly],
     );
 
     useEffect(() => {
@@ -207,18 +242,12 @@ export function ReportListPage({
                                 {ownerOnly ? "Akun Geolof" : "Direktori kampus"}
                             </p>
                             <h1>
-                                {ownerOnly
-                                    ? "Laporan saya"
-                                    : lostOnly
-                                      ? "Daftar barang hilang"
-                                      : "Semua laporan"}
+                                {ownerOnly ? "Laporan saya" : "Semua laporan"}
                             </h1>
                             <p className={styles.heroSub}>
                                 {ownerOnly
                                     ? "Lihat dan kelola laporan barang hilang dan temuan yang kamu buat."
-                                    : lostOnly
-                                      ? "Telusuri barang yang dilaporkan hilang di Universitas Indonesia."
-                                      : "Telusuri laporan barang hilang dan temuan di Universitas Indonesia."}
+                                    : "Telusuri laporan barang hilang dan temuan di seluruh Universitas Indonesia."}
                             </p>
                             <div className={styles.heroActions}>
                                 <Button
@@ -266,7 +295,7 @@ export function ReportListPage({
 
             <Container>
                 <search
-                    className={`${surface.surface} ${styles.filters}${lostOnly ? ` ${styles.lostFilters}` : ""}`}
+                    className={`${surface.surface} ${styles.filters}`}
                     aria-label="Filter laporan"
                 >
                     <Field
@@ -283,24 +312,22 @@ export function ReportListPage({
                         />
                     </Field>
 
-                    {!lostOnly ? (
-                        <Field name="filter-type" label="Jenis laporan">
-                            <Select
-                                id="filter-type"
-                                value={filters.type}
-                                onChange={(event) =>
-                                    updateFilter("type", event.target.value)
-                                }
-                            >
-                                <option value="">Semua jenis</option>
-                                {REPORT_TYPES.map((type) => (
-                                    <option key={type.value} value={type.value}>
-                                        {type.label}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                    ) : null}
+                    <Field name="filter-type" label="Jenis laporan">
+                        <Select
+                            id="filter-type"
+                            value={filters.type}
+                            onChange={(event) =>
+                                updateFilter("type", event.target.value)
+                            }
+                        >
+                            <option value="">Semua jenis</option>
+                            {REPORT_TYPES.map((type) => (
+                                <option key={type.value} value={type.value}>
+                                    {type.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
 
                     <Field name="filter-category" label="Kategori">
                         <Select
@@ -319,7 +346,15 @@ export function ReportListPage({
                         </Select>
                     </Field>
 
-                    <Field name="filter-status" label="Status">
+                    <Field
+                        name="filter-status"
+                        label="Status"
+                        hint={
+                            ownerOnly
+                                ? undefined
+                                : "Laporan yang ditandai selesai disembunyikan dari tampilan default."
+                        }
+                    >
                         <Select
                             id="filter-status"
                             value={filters.status}

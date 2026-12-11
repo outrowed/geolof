@@ -62,7 +62,7 @@ describe("ReportListPage", () => {
         cleanup();
     });
 
-    it("keeps the lost-only route and its filters scoped to lost items", async () => {
+    it("lists every report type and keeps the filters in the URL", async () => {
         fetchReports.mockResolvedValue(emptyPage);
         render(
             <MemoryRouter initialEntries={["/reports"]}>
@@ -70,11 +70,9 @@ describe("ReportListPage", () => {
             </MemoryRouter>,
         );
         expect(
-            await screen.findByRole("heading", {
-                name: "Daftar barang hilang",
-            }),
+            await screen.findByRole("heading", { name: "Semua laporan" }),
         ).toBeTruthy();
-        expect(screen.queryByLabelText("Jenis laporan")).toBeNull();
+        expect(screen.getByLabelText("Jenis laporan")).toBeTruthy();
         expect(screen.getByLabelText("Status")).toBeTruthy();
         const navbar = within(
             screen.getByRole("navigation", { name: "Navigasi utama" }),
@@ -84,19 +82,53 @@ describe("ReportListPage", () => {
                 .getByRole("link", { name: "Laporan" })
                 .getAttribute("aria-current"),
         ).toBe("page");
+
+        fireEvent.change(screen.getByLabelText("Jenis laporan"), {
+            target: { value: "FOUND" },
+        });
+        await waitFor(() =>
+            expect(fetchReports).toHaveBeenLastCalledWith(
+                expect.objectContaining({ type: "FOUND" }),
+                expect.anything(),
+            ),
+        );
+
         fireEvent.change(screen.getByRole("searchbox"), {
             target: { value: "tas" },
         });
         await waitFor(() =>
             expect(fetchReports).toHaveBeenLastCalledWith(
-                expect.objectContaining({ type: "LOST", q: "tas" }),
+                expect.objectContaining({ type: "FOUND", q: "tas" }),
                 expect.anything(),
             ),
         );
+
         fireEvent.click(screen.getByRole("button", { name: "Atur ulang" }));
         await waitFor(() =>
             expect(fetchReports).toHaveBeenLastCalledWith(
-                expect.objectContaining({ type: "LOST", q: "" }),
+                expect.objectContaining({ type: "", q: "" }),
+                expect.anything(),
+            ),
+        );
+    });
+
+    it("starts from the filters in the URL", async () => {
+        fetchReports.mockResolvedValue(emptyPage);
+        render(
+            <MemoryRouter initialEntries={["/reports?type=LOST&q=dompet"]}>
+                <App />
+            </MemoryRouter>,
+        );
+        expect(
+            await screen.findByRole("heading", { name: "Semua laporan" }),
+        ).toBeTruthy();
+        expect(
+            screen.getByLabelText<HTMLSelectElement>("Jenis laporan").value,
+        ).toBe("LOST");
+        expect(screen.getByRole("searchbox")).toHaveProperty("value", "dompet");
+        await waitFor(() =>
+            expect(fetchReports).toHaveBeenLastCalledWith(
+                expect.objectContaining({ type: "LOST", q: "dompet" }),
                 expect.anything(),
             ),
         );

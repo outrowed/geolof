@@ -39,7 +39,7 @@ export function App() {
             <Route element={<SiteLayout />}>
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/account/reports" element={<MyReportsPage />} />
-                <Route path="/reports" element={<ReportListPage lostOnly />} />
+                <Route path="/reports" element={<ReportListPage />} />
                 <Route path="/report/:id" element={<ReportDetailPage />} />
                 <Route path="/new" element={<ReportFormPage />} />
                 {DesignSystemPage ? (
