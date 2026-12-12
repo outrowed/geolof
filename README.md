@@ -2,6 +2,8 @@
 
 Geolof is the geospatial lost-and-found service for Universitas Indonesia. A student publishes a lost or found item with an optional pin on the campus map, and anyone can browse the directory or the map and reach the reporter through one public contact method.
 
+> A production deployment runs at [geolof.taruna.me](https://geolof.taruna.me).
+
 ## What it does
 
 - Publishing a report takes a single form: what was lost or found, a free-text area with an optional room or landmark detail, an occurrence date, one public contact method, and an optional photo of up to 5 MB in JPEG, PNG, or WebP.
